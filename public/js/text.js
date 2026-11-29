@@ -104,7 +104,9 @@ export const ITEM_TEXT = {
   suppressant: { name: '억제제', desc: '진행을 멈춘다. 본인이 직접 맞아야 한다.' },
   pass: { name: '이송증', desc: '이송 명단 접수 확인. 3일째·5일째 05:00 차량에 필요.' },
   plank: { name: '판자', desc: '창문을 막는 데 쓴다(2개).' },
-  cloth: { name: '천', desc: '물통과 함께 정수 통을 만든다.' },
+  cloth: { name: '천', desc: '물통과 함께 정수 통을 만든다. 입마개 대신 쓸 수도 있다.' },
+  muzzle: { name: '입마개', desc: '물림 방지용. 비틀거리는 좀비에게 씌우면 물지 못한다.' },
+  ties: { name: '케이블 타이', desc: '입마개를 쓴 좀비의 손목을 묶으면 끌고 다닐 수 있다.' },
   jug: { name: '물통', desc: '최대 물 6번 분량. 가방 2칸. 4번 분량을 넘으면 무겁다.' },
   result: { name: '진단 결과지', desc: '' },
   note: { name: '쪽지', desc: '' },
@@ -653,6 +655,21 @@ export const LOG = {
   'enter.glass': '창 너머에 {who:이} 나타난다.',
   'moveFail.self': '{zone} 쪽 길이 막혀 있다.',
   'carried.self': '{who:이} 부축해 {zone:으로} 함께 왔다.',
+  'dragged.self': '(끌려간다 — {zone}.)',
+  'zLed.self': (a) => `묶인 ${zlabel(a)}가 뒤에서 끌려온다.`,
+
+  // 입마개·케이블 타이
+  'zMuzzle.self': (a) => `비틀거리는 틈에 ${zlabel(a)}의 입을 ${a.item === 'cloth' ? '천으로 동여맸다' : '입마개로 막았다'}. 이가 그 너머에서 맞부딪친다.`,
+  'zMuzzle.same': (a) => `${j(a.who, '이')} ${a.item === 'cloth' ? '천으로 입을 동여매 주었다' : '입마개를 채워 주었다'}. (이제 물 수 없다)`,
+  'zTie.self': (a) => `${zlabel(a)}의 손목을 케이블 타이로 묶었다. 이제 끌고 다닐 수 있다.`,
+  'zTie.same': '{who:이} 당신의 손목을 케이블 타이로 묶어 주었다. (묶여 있는 동안 혼자 움직일 수 없다 — {who:을} 따라간다 · [타이 풀기])',
+  'zUntieStart.self': '손목을 비튼다. 타이가 살을 파고든다.',
+  'zUntieSelf.self': '타이가 끊어졌다. 손목이 풀렸다.',
+  'zUntieSelf.same': (a) => `${zlabel(a)}가 손목을 비틀어 타이를 끊어 냈다.`,
+  'zUntieSelf.glass': '창 너머의 그것이 손목을 비틀어 무언가를 끊어 낸다.',
+  'zUntie.self': (a) => `${zlabel(a)}의 타이를 잘랐다.`,
+  'zUntie.same': '{who:이} 손목의 타이를 잘라 주었다.',
+  'zBite.same': (a) => `${zlabel(a)}가 달려들지만 입마개 너머로 이가 부딪칠 뿐이다.`,
   'zHere.self': '— 무언가 있다.',
 
   // 탐색

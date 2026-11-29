@@ -19,6 +19,8 @@ const DIRS = {
 };
 const WHY = { closed: '셔터가 내려감', notPassed: '검사 필요', locked: '잠겨 있음' };
 const ERRS = {
+  noBody: '여기엔 없다.', needMuzzle: '입마개나 천이 있어야 한다.',
+  needTies: '케이블 타이가 있어야 한다.', notTied: '묶여 있지 않다.', zTooClose: '비틀거릴 때가 아니면 손을 댈 수 없다.', zTied: '손목이 묶여 끌려다닌다.',
   doorBroken: '옥상 문이 부서졌다. 판자로 먼저 고쳐야 한다.', needPlank: '판자가 있어야 한다.', notNow: '지금은 그럴 틈이 없다.', doorFull: '더 덧댈 자리가 없다.',
   zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
@@ -178,7 +180,7 @@ function goalsOf(v, ui) {
   // 먼저 떠난 쪽: 할 일은 하나뿐이다
   if (m.dead) {
     const pn = NAMES[v.role === 'ren' ? 'akechi' : 'ren'];
-    const main = m.body ? '몸을 어디에 세울지 고르기 — 달려들지 않게 버티기' : m.ghost ? `${j(pn, '의')} 곁에 남아 지켜보기` : '지켜보기';
+    const main = m.body && m.body.tied ? `${j(NAMES[m.body.tied], '에게')} 끌려다닌다 — 타이 풀기` : m.body ? '몸을 어디에 세울지 고르기 — 달려들지 않게 버티기' : m.ghost ? `${j(pn, '의')} 곁에 남아 지켜보기` : '지켜보기';
     return { main, list: [{ t: main, d: m.ghost ? '불빛·두드림·잡음으로 하루 세 번 닿을 수 있다' : '말은 신음으로만 나간다', done: false }], bite: [] };
   }
   if (v.zone.door) ui.door = v.zone.door.locked;
@@ -328,7 +330,7 @@ function hintOf(v) {
     if (v.zone.door && !v.zone.door.locked && !lights) push({ l: '옥상 문 잠그기', cmd: { type: 'lock' } });
     if (lights) { push({ l: '망보기', cmd: { type: 'watch' } }); push({ l: '쉬기', cmd: { type: 'rest' } }); return { text: '소등했다. 한 명은 쉬고 한 명은 망을 보면 잠이 깊어진다.', btns }; }
     if (v.zone.box && v.zone.box.length) push({ l: '구호함 보기', sheet: 'bag' });
-    const out = !(p.rel === 'same' && p.zone);
+    const out = !(p.rel === 'same' && p.zone) && !(v.me.lost && v.me.lost.who === p.role);
     return { text: out ? `${NAMES[p.role]}는 아직 밖이다. 창 너머라면 손짓하거나 창틀에 물건을 둘 수 있다. 구호함에는 진단 키트·억제제·붕대·담요가 있다.` : '구호함에 진단 키트·억제제·붕대·담요가 있다. 옥상 문은 안쪽 걸쇠로 잠근다.', btns };
   }
   if (z === 'roof') {
@@ -681,10 +683,20 @@ const ui = {
     if (z) {
       const st = z.st === 'dormant' ? '웅크려 있다 — 아직 움직이지 않는다' : z.st === 'warn' ? `달려든다 — ${secs(z.left)}초` : z.st === 'stun' ? `비틀거린다 · ${secs(z.left)}초` : z.st === 'approach' ? `다가온다 · ${secs(z.left)}초` : '서성인다';
       const bs = [];
+      const mine = z.of && z.of === P2.role; // 상대였던 몸
+      if (mine && z.tame) {
+        // 묶인 좀비: 입마개를 쓰고 손목이 묶여, 내가 옮기면 따라온다
+        const tb = [];
+        if (z.tiedTo === m.role) tb.push(cmd('타이 끊기', 'untie', ' risk'));
+        out.push(card(`${esc(NAMES[z.of])} <span class="tg">묶인 좀비</span>`, '', `<p class="dim">입마개 · 손목 묶임 · ${z.tiedTo === m.role ? '따라온다' : '묶여 있다'}</p>`, tb, ' tame', this.avatar(z.of)));
+      } else {
+      if (mine && !z.muzzled && m.canMuzzle && z.st === 'stun') bs.push(cmd('입마개 씌우기', 'muzzle', ' inv'));
+      if (mine && !z.tiedTo && m.hasTies && (z.muzzled || z.st === 'stun')) bs.push(cmd('손목 묶기', 'tie', ' inv'));
       if (m.mobile && !m.heavy && z.st !== 'stun') bs.push(cmd('밀어내기', 'push'));
       if (m.mobile && !m.heavy) bs.push(cmd(`맞서기${z.weapon ? `(${iname(z.weapon)})` : ''} · ${oddsWord(z.odds)}`, 'fight', z.odds < 0.5 ? ' risk' : ' inv'));
       bs.push(btn('물러나기', 'data-sheet="map"'));
-      out.push(card(esc(zlabel(z)), esc(st), `${z.of ? `<p class="dim">${esc(NAMES[z.of])}였던 것.</p>` : ''}${(z.maxHp || 1) > 1 ? `<p class="dim">${z.ty === 'horde' ? '세 번' : '두 번'} 쓰러뜨려야 한다${z.hp < z.maxHp ? ` — ${z.hp}번 남았다` : ''}.</p>` : ''}`, bs, ' zom' + (z.st === 'warn' ? ' warn' : ''), `<span class="av z">${icon('person', 18)}</span>`));
+      out.push(card(esc(zlabel(z)), esc(st), `${z.of ? `<p class="dim">${esc(NAMES[z.of])}였던 것.${z.muzzled ? ' 입마개를 쓰고 있다.' : ''}${mine && !z.muzzled && z.st !== 'stun' && m.canMuzzle ? ' 밀어내 비틀거릴 때 입마개를 씌울 수 있다.' : ''}</p>` : ''}${(z.maxHp || 1) > 1 ? `<p class="dim">${z.ty === 'horde' ? '세 번' : '두 번'} 쓰러뜨려야 한다${z.hp < z.maxHp ? ` — ${z.hp}번 남았다` : ''}.</p>` : ''}`, bs, ' zom' + (z.st === 'warn' ? ' warn' : ''), `<span class="av z">${icon('person', 18)}</span>`));
+      }
     }
     // 상대
     if (P2.turned) { /* 좀비 카드로 대신 */ }
@@ -709,7 +721,7 @@ const ui = {
       out.push(card(esc(NAMES[P2.role]), '곁에 있다', `${P2.status && P2.status.length ? `<div class="sts">${this.tags(P2.status)}</div>` : ''}${obs.length ? `<p>${esc(obs.join(' · '))}</p>` : ''}`, bs, '', this.avatar(P2.role)));
     } else if (P2.rel === 'glass' && P2.zone) {
       out.push(card(esc(NAMES[P2.role]), '창 너머', '', [btn('손짓', 'data-act="sigs"'), cmd('창 두드리기', 'knock'), btn('창틀', 'data-sheet="bag"')], '', this.avatar(P2.role)));
-    } else {
+    } else if (!(m.lost && m.lost.who === P2.role)) {
       const bs = [cmd(`${NAMES[P2.role]} 부르기`, 'shout')];
       out.push(card(esc(NAMES[P2.role]), `보이지 않는다 · 마지막 ${esc(zname(P2.lastSeen.zone))} ${clock(P2.lastSeen.t)}`, v.radio ? '<p class="dim">무전은 닿는다.</p>' : '', bs, ' far', this.avatar(P2.role)));
     }
@@ -772,10 +784,10 @@ const ui = {
     if (m.dead && m.body) {
       // 좀비가 된 몸: 어디로 끌고 갈지, 달려들지 않게 버틸지
       const b = m.body;
-      const where = b.moving ? `${esc(j(zs(b.moving.to), '으로'))} 몸을 끌고 가는 중…` : `${esc(j(zs(b.zone), '에'))} 서 있다.`;
+      const where = b.tied ? `${esc(j(b.tied, '에게'))} 손목이 묶여 끌려다닌다.${b.muzzled ? ' 입마개 너머로 숨이 샌다.' : ''}` : b.moving ? `${esc(j(zs(b.moving.to), '으로'))} 몸을 끌고 가는 중…` : `${esc(j(zs(b.zone), '에'))} 서 있다.${b.muzzled ? ' 입이 막혀 있다.' : ''}`;
       const moves = b.exits.map((e) => `<button class="btn" data-cmd='${jcmd({ type: 'zmove', to: e.to })}'${e.ok && !b.moving ? '' : ' disabled'}>${esc(j(zs(e.to), '으로'))}</button>`).join('');
       html = `<p><b>좀비가 된 몸.</b> ${where} 말은 신음으로만 나간다.</p>
-        <div class="row wrap">${moves}${b.moving ? '<button class="btn" data-cmd="zstay">멈춰 서기</button>' : ''}${b.prey ? `<button class="btn inv" data-cmd="zhold"${b.hold > 0 ? '' : ' disabled'}>달려들지 않게 버티기 ${b.hold}/${b.holdMax}</button>` : ''}</div>`;
+        <div class="row wrap">${b.tied ? `<button class="btn inv" data-cmd="zuntie"${b.untie != null ? ' disabled' : ''}>${b.untie != null ? `타이 푸는 중… ${Math.ceil(b.untie)}분` : '타이 풀기'}</button>` : moves}${b.moving ? '<button class="btn" data-cmd="zstay">멈춰 서기</button>' : ''}${b.prey && !b.tied ? `<button class="btn inv" data-cmd="zhold"${b.hold > 0 ? '' : ' disabled'}>달려들지 않게 버티기 ${b.hold}/${b.holdMax}</button>` : ''}</div>`;
     } else if (m.dead && m.ghost) {
       // 유령: 손은 닿지 않지만, 불빛·잡음·두드림은 남길 수 있다
       const g = m.ghost, who = NAMES[v.role === 'ren' ? 'akechi' : 'ren'];
@@ -1040,7 +1052,7 @@ const ui = {
   },
   sheet_act(v) {
     const m = v.me, z = v.zone.id, rows = [];
-    const keep = (h) => (/[0-9]|소음|놓친다|끝|둘 다|위험/.test(h || '') ? h : '');
+    const keep = (h) => (/[0-9]|소음|놓친다|끝|둘 다|위험|지금|끌려/.test(h || '') ? h : '');
     const row = (cmd, label, hint, extra = '') => { const h = keep(hint); rows.push(`<button class="li" data-cmd='${esc(JSON.stringify(cmd))}'><span>${esc(label)}</span>${h ? `<span class="dim">${esc(h)}</span>` : ''}${extra}</button>`); };
     const dur = (k) => `${secs(CFG.DUR[k])}초`;
     row({ type: 'search' }, '주변 탐색', '이 구역을 뒤져 숨은 물건을 찾는다');
@@ -1066,6 +1078,12 @@ const ui = {
     }
     if (z === 'eaves' || z === 'dorm') row({ type: 'knock' }, '창 두드리기', '소리가 난다');
     if (z === 'roof' || z === 'dorm') row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다');
+    if (v.zone.zombie && v.zone.zombie.of === v.partner.role) {
+      const zb = v.zone.zombie, pn = NAMES[v.partner.role];
+      if (!zb.muzzled && m.canMuzzle) row({ type: 'muzzle' }, `${pn}에게 입마개 씌우기`, zb.st === 'stun' ? '지금 · 비틀거린다' : '밀어내 비틀거릴 때만 · 위험');
+      if (!zb.tiedTo && m.hasTies) row({ type: 'tie' }, `${pn} 손목 묶기`, zb.muzzled || zb.st === 'stun' ? '내가 옮기면 끌려온다' : '입마개를 먼저 · 위험');
+      if (zb.tiedTo === m.role) row({ type: 'untie' }, '타이 끊기', '풀어 주면 다시 돌아다닌다 · 위험');
+    }
     if (v.partner.rel === 'same' && (v.partner.down || m.supporting)) row({ type: 'support' }, m.supporting ? '부축 그만' : `${NAMES[v.partner.role]} 부축하기`, '함께 이동 · 느려짐');
     rows.push(`<button class="li" data-sheet="talk"><span>쪽지 쓰기</span></button>`);
     return `<div class="list">${rows.join('')}</div>`;
