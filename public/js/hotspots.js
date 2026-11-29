@@ -82,6 +82,16 @@ const ZONE_SPOTS = {
     out.push({ id: 'shops', x: 6, y: 38, w: 180, h: 46, label: '가게 뒤지기', cmd: { type: 'search' }, hot: true, lt: true });
     if (v.zone.floor.length) out.push({ id: 'floor', x: 6, y: 98, w: 96, h: 20, label: '바닥 줍기', sheet: 'bag' });
     const e = v.zone.exits.find((x) => x.to === 'checkpoint'); if (e) out.push({ id: 'go-checkpoint', x: 0, y: 22, w: 8, h: 14, label: '◀ 검문대', move: 'checkpoint', off: !!e.why, pin: 'l' });
+    { const ph = v.zone.exits.find((x) => x.to === 'pharmacy'); if (ph) out.push({ id: 'go-pharmacy', x: 184, y: 22, w: 8, h: 14, label: '약국 ▶', move: 'pharmacy', off: !!ph.why, pin: 'r' }); }
+    return out;
+  },
+  pharmacy(v) {
+    const m = v.me, out = [];
+    const ready = (m.brew || []).some((b) => b.ok);
+    out.push({ id: 'counter', x: 112, y: 44, w: 76, h: 30, label: ready ? '조제대 · 약 만들기' : '조제대', sheet: 'act', hot: ready, lt: true, la: 'r' });
+    out.push({ id: 'shelves', x: 52, y: 18, w: 56, h: 76, label: '진열장 뒤지기', cmd: { type: 'search' } });
+    if (v.zone.floor.length) out.push({ id: 'floor', x: 46, y: 98, w: 96, h: 20, label: '바닥 줍기', sheet: 'bag' });
+    const e = v.zone.exits.find((x) => x.to === 'market'); if (e) out.push({ id: 'go-market', x: 0, y: 40, w: 8, h: 14, label: '◀ 상점가', move: 'market', off: !!e.why, pin: 'l' });
     return out;
   },
   pump(v) {

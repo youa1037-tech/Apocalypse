@@ -78,7 +78,11 @@ export const ZONE_TEXT = {
   },
   market: {
     short: '상점가', name: '상점가', en: 'SHOPPING STREET',
-    look: '셔터가 반쯤 내려간 편의점과 약국, 넘어진 자판기. 바닥에 깨진 유리. 오래 뒤질수록 **소리**가 난다.',
+    look: '셔터가 반쯤 내려간 편의점, 넘어진 자판기. 바닥에 깨진 유리. 골목 안쪽에 **약국** 간판이 꺼져 있다. 오래 뒤질수록 **소리**가 난다.',
+  },
+  pharmacy: {
+    short: '약국', name: '모퉁이 약국', en: 'PHARMACY',
+    look: '셔터 틈으로 기어 들어온 약국. 진열장은 털렸지만 안쪽 **조제대**는 멀쩡하다. 바닥에 알약이 흩어져 있다.',
   },
   pump: {
     short: '급수소', name: '급수소', en: 'WATER PUMP',
@@ -106,6 +110,10 @@ export const ITEM_TEXT = {
   plank: { name: '판자', desc: '창문을 막는 데 쓴다(2개).' },
   cloth: { name: '천', desc: '물통과 함께 정수 통을 만든다. 입마개 대신 쓸 수도 있다.' },
   muzzle: { name: '입마개', desc: '물림 방지용. 비틀거리는 좀비에게 씌우면 물지 못한다.' },
+  reagent: { name: '시약', desc: '조제대에서 약을 만드는 재료.' },
+  syringe: { name: '주사기', desc: '조제대에서 억제제·진단 키트를 만들 때 쓴다.' },
+  alcohol: { name: '소독용 알코올', desc: '조제대에서 진통제·붕대를 만들 때 쓴다.' },
+  painkiller: { name: '진통제', desc: '먹으면 기력 +30. 탈진에서 일어난다.' },
   ties: { name: '케이블 타이', desc: '입마개를 쓴 좀비의 손목을 묶으면 끌고 다닐 수 있다.' },
   jug: { name: '물통', desc: '최대 물 6번 분량. 가방 2칸. 4번 분량을 넘으면 무겁다.' },
   result: { name: '진단 결과지', desc: '' },
@@ -120,7 +128,7 @@ export const ITEM_TEXT = {
 export const RESULT_TEXT = { clear: '물림 흔적 없음', prog: '진행성', non: '비진행성' };
 
 export const TASK_TEXT = {
-  brace: '옥상 문 버티기', reinforce: '문 덧대기',
+  brace: '옥상 문 버티기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택',
   move: '이동', retreat: '후퇴', search: '탐색', pick: '줍기', drop: '내려놓기', give: '건네기', sill: '창틀에 두기',
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
@@ -131,6 +139,8 @@ export const TASK_TEXT = {
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
 export const FEAT_TEXT = {
   doorBroke: () => '옥상 문이 부서졌다.',
+  brew: (a) => `${j(a.who, '이')} 약국 조제대에서 ${j(iname(a.item), '을')} 만들었다.`,
+  heldBack: (a) => `${j(a.who, '이')} 마지막을 고르려다 붙잡혔다.`,
   reinforce: (a) => `${j(NAMES[a.who] || a.who, '이')} 옥상 문을 판자로 덧댔다.`,
   ration: (a) => { const w = a.kind === 'water' ? '물' : '식량'; return a.split ? `마지막 ${w}을 반씩 나눴다.` : a.bothGave ? `둘 다 마지막 ${w}을 양보했다. 아무도 손대지 않았다.` : `${j(NAMES[a.giver] || a.giver, '이')} ${NAMES[a.taker] || a.taker}에게 마지막 ${w}을 양보했다.`; },
   fill: (a) => `${j(a.who, '이')} 급수소에서 물통을 ${a.left}번 분량 채웠다.`,
@@ -396,6 +406,11 @@ export const WATCH_TEXT = {
   ren: { boarded: '그 뒤를 지켜봤다. 아케치는 혼자 차에 올랐다. 창에 기댄 얼굴은 끝까지 가면을 쓰고 있었다.', stayed: '그 뒤를 지켜봤다. 아케치는 차를 보냈다. 이유는 말하지 않았지만, 알 것 같았다.' },
   akechi: { boarded: '그 뒤를 지켜봤다. 렌은 혼자 차에 올랐다. 옆자리를 비워 둔 채로.', stayed: '그 뒤를 지켜봤다. 렌은 차를 보냈다. 바보 같은 녀석.' },
 };
+// 전환 전 마지막 선택
+export const CHOSE_TEXT = {
+  ren: { mine: '더 늦기 전에 골랐다. 그 손을 물게 되는 것보다는 나았다.', theirs: '아케치는 전환되기 전에 스스로 골랐다. 마지막까지 남에게 맡기지 않는 사람이었다.', held: '그날 붙잡힌 손목을 가끔 내려다본다. 붙잡아 줘서 다행이었다.' },
+  akechi: { mine: '마지막 정도는 내가 고른다. 그건 처음부터 그랬다.', theirs: '렌은 전환되기 전에 스스로 골랐다. 날 물지 않으려고. 그런 이유라는 걸 알아서 더 화가 났다.', held: '그 손을 뿌리치지 못한 걸, 지금은 다행이라고 해 두겠다.' },
+};
 export function endingText(c, me) {
   const k = endingKey(c, me), f = c.flags || {};
   let t = ENDING_TEXT[me][k]; t = typeof t === 'function' ? t(c) : t || '';
@@ -418,6 +433,9 @@ export function endingText(c, me) {
     if (f['ghostSent_' + you]) tail.push(HAUNT_TEXT[me]);
   }
   if (f.lost && ['iDied', 'iTurned'].includes(k) && WATCH_TEXT[me][theirs]) tail.push(WATCH_TEXT[me][theirs]);
+  // 전환되기 전에 스스로 고른 마지막 / 그걸 붙잡았던 손
+  if (f.lost && f.lost.cause === 'self') tail.unshift(f.lost.who === me ? CHOSE_TEXT[me].mine : CHOSE_TEXT[me].theirs);
+  if (f['held_' + me] && !(f.lost && f.lost.who === me && f.lost.cause === 'self')) tail.push(CHOSE_TEXT[me].held);
   return [t, ...tail].join(' ');
 }
 export function endingKey(c, me) {
@@ -627,11 +645,11 @@ export const LOG = {
   'board.same': '{who:이} 차에 오른다.',
   'boardFail.self': '재검사. 검사원이 왼팔에서 손을 멈춘다. “탈 수 없습니다.”',
   'boardFail.same': '검사원이 {who}의 왼팔을 보고 고개를 젓는다.',
-  'death.self': (a) => a.cause === 'turned' ? '열이 머리끝까지 차오른다. 더는 내가 아니다.' : '더는 움직일 수 없다.',
-  'death.same': (a) => a.cause === 'turned' ? `${j(a.who, '이')} 일어선다. 눈이 다르다.` : `${j(a.who, '이')} 더는 움직이지 않는다.`,
+  'death.self': (a) => a.cause === 'turned' ? '열이 머리끝까지 차오른다. 더는 내가 아니다.' : a.cause === 'self' ? '더 늦기 전에 골랐다. 내 이름을 기억하는 채로.' : '더는 움직일 수 없다.',
+  'death.same': (a) => a.cause === 'turned' ? `${j(a.who, '이')} 일어선다. 눈이 다르다.` : a.cause === 'self' ? `${j(a.who, '이')} 조용히 쓰러진다. 전환되기 전이었다.` : `${j(a.who, '이')} 더는 움직이지 않는다.`,
   'death.glass': '창 너머에서 {who:이} 쓰러진다.',
-  'death.door': '문 너머에서 비명이 끊긴다.',
-  'death.near': '어딘가에서 비명이 끊긴다.',
+  'death.door': (a) => (a.cause === 'self' ? '문 너머가 조용해졌다.' : '문 너머에서 비명이 끊긴다.'),
+  'death.near': (a) => (a.cause === 'self' ? '어딘가가 너무 조용해졌다.' : '어딘가에서 비명이 끊긴다.'),
   'death.radio': '지직— …그리고 아무 소리도 없다.',
   'supWear.self': '억제제가 다했다. 열이 다시 오른다.',
   'bagFull.self': '가방이 꽉 찼다. {item:은} 들 수 없다.',
@@ -654,6 +672,15 @@ export const LOG = {
   'enter.same': '{who:이} 들어온다.',
   'enter.glass': '창 너머에 {who:이} 나타난다.',
   'moveFail.self': '{zone} 쪽 길이 막혀 있다.',
+  'brewStart.self': (a) => `조제대에 재료를 늘어놓는다 — ${iname(a.item)}.`,
+  'brewStart.same': '{who:이} 조제대 앞에서 약병을 고른다.',
+  'brewDone.self': (a) => `${j(iname(a.item), '을')} 만들었다.`,
+  'brewDone.same': (a) => `${j(a.who, '이')} ${j(iname(a.item), '을')} 만들었다.`,
+  'medicate.self': '진통제를 삼켰다. 다리에 힘이 돌아온다.',
+  'medicate.same': '{who:이} 알약을 삼킨다.',
+  'lastStart.self': '더 늦기 전에 정해야 한다. 숨을 고른다.',
+  'lastStart.same': '{who:이} 말없이 등을 돌린다. 무언가 정한 얼굴이다. 지금이라면 붙잡을 수 있다.',
+  'lastStart.glass': '창 너머의 {who:이} 등을 돌린다. 이상하게 조용하다.',
   'carried.self': '{who:이} 부축해 {zone:으로} 함께 왔다.',
   'dragged.self': '(끌려간다 — {zone}.)',
   'zLed.self': (a) => `묶인 ${zlabel(a)}가 뒤에서 끌려온다.`,
@@ -720,20 +747,20 @@ export const LOG = {
   'signStart.same': '{who:이} 이송 명단을 당겨 펜을 든다.',
   'signDone.self': '이송 명단에 이름을 적었다. 이송증을 받았다.',
   'signDone.same': '{who:이} 서명을 마치고 이송증을 받는다.',
-  'block.self': (a) => a.kind === 'sign' ? '종이를 손바닥으로 눌렀다.' : a.kind === 'move' ? '팔을 붙잡았다.' : '문을 몸으로 밀었다.',
-  'block.same': (a) => a.kind === 'sign' ? `${j(a.who, '이')} 종이를 손바닥으로 누른다. 펜이 멈췄다.` : a.kind === 'move' ? `${j(a.who, '이')} 팔을 붙잡는다.` : `${j(a.who, '이')} 걸쇠 위로 손을 얹는다.`,
+  'block.self': (a) => a.kind === 'lastChoice' ? '손목을 붙잡았다. 놓지 않는다.' : a.kind === 'sign' ? '종이를 손바닥으로 눌렀다.' : a.kind === 'move' ? '팔을 붙잡았다.' : '문을 몸으로 밀었다.',
+  'block.same': (a) => a.kind === 'lastChoice' ? `${j(a.who, '이')} 손목을 붙잡는다. 놓아 주지 않는다.` : a.kind === 'sign' ? `${j(a.who, '이')} 종이를 손바닥으로 누른다. 펜이 멈췄다.` : a.kind === 'move' ? `${j(a.who, '이')} 팔을 붙잡는다.` : `${j(a.who, '이')} 걸쇠 위로 손을 얹는다.`,
   'block.door': '문 너머에서 누군가 문을 민다. 걸쇠가 걸리지 않는다.',
   'release.self': '손을 뗐다.',
   'release.same': '{who:이} 손을 뗀다.',
   'release.door': '문을 미는 힘이 사라졌다.',
-  'yield.self': (a) => a.kind === 'sign' ? '펜을 내려놓았다.' : a.kind === 'move' ? '걸음을 멈췄다.' : '걸쇠에서 손을 뗐다.',
-  'yield.same': (a) => a.kind === 'sign' ? `${j(a.who, '이')} 펜을 내려놓는다.` : a.kind === 'move' ? `${j(a.who, '이')} 걸음을 멈춘다.` : `${j(a.who, '이')} 걸쇠에서 손을 뗀다.`,
+  'yield.self': (a) => a.kind === 'lastChoice' ? '손에서 힘이 빠졌다. 오늘은 아니다.' : a.kind === 'sign' ? '펜을 내려놓았다.' : a.kind === 'move' ? '걸음을 멈췄다.' : '걸쇠에서 손을 뗐다.',
+  'yield.same': (a) => a.kind === 'lastChoice' ? `${j(a.who, '이')} 손에서 힘을 뺀다.` : a.kind === 'sign' ? `${j(a.who, '이')} 펜을 내려놓는다.` : a.kind === 'move' ? `${j(a.who, '이')} 걸음을 멈춘다.` : `${j(a.who, '이')} 걸쇠에서 손을 뗀다.`,
   'yield.door': '문 안쪽 걸쇠 소리가 멎는다.',
-  'pullWin.self': (a) => a.kind === 'move' ? '팔을 뿌리쳤다.' : '다시 당겼다. 손이 떨어져 나간다.',
-  'pullWin.same': (a) => a.kind === 'move' ? `${j(a.who, '이')} 팔을 뿌리친다.` : `${j(a.who, '이')} 종이를 다시 당긴다. 손이 미끄러진다.`,
+  'pullWin.self': (a) => a.kind === 'lastChoice' ? '손을 뿌리쳤다.' : a.kind === 'move' ? '팔을 뿌리쳤다.' : '다시 당겼다. 손이 떨어져 나간다.',
+  'pullWin.same': (a) => a.kind === 'lastChoice' ? `${j(a.who, '이')} 손을 뿌리친다.` : a.kind === 'move' ? `${j(a.who, '이')} 팔을 뿌리친다.` : `${j(a.who, '이')} 종이를 다시 당긴다. 손이 미끄러진다.`,
   'pullWin.door': '걸쇠가 억지로 움직이는 소리.',
-  'pullLose.self': (a) => a.kind === 'move' ? '뿌리치지 못했다.' : '당겨 봤지만 소용없다. 손을 놓쳤다.',
-  'pullLose.same': (a) => a.kind === 'move' ? `${j(a.who, '이')} 뿌리치려다 멈춘다.` : `${j(a.who, '이')} 종이를 당기다 놓친다.`,
+  'pullLose.self': (a) => a.kind === 'lastChoice' ? '뿌리치지 못했다. 붙잡힌 손목이 뜨겁다.' : a.kind === 'move' ? '뿌리치지 못했다.' : '당겨 봤지만 소용없다. 손을 놓쳤다.',
+  'pullLose.same': (a) => a.kind === 'lastChoice' ? `${j(a.who, '이')} 뿌리치려다 멈춘다.` : a.kind === 'move' ? `${j(a.who, '이')} 뿌리치려다 멈춘다.` : `${j(a.who, '이')} 종이를 당기다 놓친다.`,
   'pullLose.door': '걸쇠가 덜컥거리다 멎는다.',
   'tug.self': '{item}에 두 손이 동시에 닿았다.',
   'tug.same': '{item}에 두 손이 동시에 닿았다.',
