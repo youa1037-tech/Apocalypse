@@ -1,5 +1,5 @@
 import { createGame, applyCommand, advance, viewFor, ITEM_USE, CFG, archiveOf, revive, msPerMin } from './engine.js';
-import { PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, QUESTIONS, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
+import { PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
 import { draw, icon, background, W, H } from './scene.js';
 import { hotspotsFor, hotspotsHtml } from './hotspots.js';
 import { TutorialHost, STEPS, CHAPTERS } from './tutorial.js';
@@ -423,15 +423,6 @@ const ui = {
       const el = $('#hots');
       if (el) {
         el.innerHTML = hh;
-        // 이름표끼리 부딪히면 덜 중요한 쪽을 숨긴다(위험 > 지금 할 일 > 이동 > 나머지). 누르면 다시 보인다.
-        const rank = (b) => (b.classList.contains('danger') ? 0 : b.classList.contains('hot') ? 1 : b.dataset.move ? 2 : 3);
-        const placed = [];
-        [...el.querySelectorAll('.hs')].sort((a, b) => rank(a) - rank(b)).forEach((b) => {
-          const l = b.querySelector('.hsl'); if (!l) return;
-          const r = l.getBoundingClientRect();
-          if (placed.some((q) => Math.min(q.right, r.right) - Math.max(q.left, r.left) > 1 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 1)) l.classList.add('hide');
-          else placed.push(r);
-        });
       }
       this.hotsHtml = hh;
     }
@@ -746,7 +737,7 @@ const ui = {
       if (P2.tired) obs.push(PARTNER_TEXT.tired);
       if (P2.blood) obs.push(PARTNER_TEXT.blood);
       if (P2.task && !P2.asleep) obs.push(TASK_TEXT[P2.task.kind] + ' 중');
-      const bs = [btn('말 걸기', 'data-act="focusSay"'), btn('말 걸 거리', 'data-act="question"'), btn('건네기', 'data-sheet="bag"')];
+      const bs = [btn('말 걸기', 'data-act="focusSay"'), btn('건네기', 'data-sheet="bag"')];
       if (!v.offer) {
         if (v.have.food || (zid === 'dorm' && v.stock && v.stock.food)) bs.push(cmd('통조림 밀어 주기', { type: 'offer', kind: 'meal', style: 'push' }), cmd('두 몫으로 나누기', { type: 'offer', kind: 'meal', style: 'split' }));
         if (m.bag.some((i) => i.kind === 'bandage')) bs.push(cmd('붕대 감아 주기', { type: 'offer', kind: 'care' }));
@@ -1595,7 +1586,6 @@ document.addEventListener('click', (e) => {
   if (d.tab) { ui.tab = d.tab; ui.paneKey = null; ui.refresh(); return; }
   if (d.act === 'focusSay') { ui.tab = 'chat'; ui.paneKey = null; ui.refresh(); const i = $('#say'); if (i) i.focus(); return; }
   if (d.act === 'baseFold') { ui.baseOpen = !ui.baseOpen; ui.paneKey = null; ui.refresh(); return; }
-  if (d.act === 'question') { const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)]; toast(`말 걸 거리 — ${q}`, 5000); return; }
   if (d.act === 'voteNo') { ui.voteNo = d.k; ui.refresh(); return; }
   if (d.dpick !== undefined) { ui.dpick[ui.role] = ui.dpick[ui.role] === +d.dpick ? -1 : +d.dpick; ui.refresh(); return; }
   if (d.act === 'startDay') { const i = $('#diaryLine'); ui.send({ type: 'diary', pick: ui.dpick[ui.role] ?? -1, line: i ? i.value : ui.dline[ui.role] || '' }); ui.send({ type: 'startDay' }); return; }
