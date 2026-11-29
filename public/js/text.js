@@ -370,6 +370,26 @@ export const ENDING_TEXT = {
 const zn = (c, r) => { const z = c.flags && c.flags.busZones ? c.flags.busZones[r] : c.players[r].zone; return ZONE_TEXT[z] ? ZONE_TEXT[z].name : '대피소'; };
 // 결말 문단(문장이 함수면 그 판의 자리를 넣어 쓴다)
 const PROMISE_TEXT = { ren: '‘같이 가거나, 같이 남거나.’ 그렇게 말한 건 나였다.', akechi: '‘같이 가거나, 같이 남거나.’ 렌은 그렇게 말했었다.' };
+// 한쪽이 먼저 떠난 뒤에도 판이 이어졌을 때의 뒷이야기(초안 — 원고에서 손보면 된다)
+//   AFTER: 남은 쪽이 그 뒤 어떻게 됐나 / HAUNT: 남은 쪽이 유령의 신호를 받았을 때 / WATCH: 먼저 떠난 쪽이 지켜본 것
+export const AFTER_TEXT = {
+  ren: {
+    boarded: '그 뒤로 혼자 버텼다. 버스 창가에 앉아, 옆자리에 가방을 올려 두었다. 아무도 앉지 못하게.',
+    stayed: '차는 보냈다. 숙직실 바닥에 앉아 두 사람 몫의 새벽을 셌다.',
+  },
+  akechi: {
+    boarded: '혼자 차에 올랐다. 살아남는 건 원래 혼자 하는 일이었다. 그걸 다시 배우는 데 며칠이 걸렸다.',
+    stayed: '마지막 차는 보냈다. 여길 떠나면, 그가 있었던 곳까지 사라질 것 같아서.',
+  },
+};
+export const HAUNT_TEXT = {
+  ren: '형광등이 깜빡일 때마다 고개를 들었다. 대답처럼 느껴졌다.',
+  akechi: '불빛이 흔들릴 때마다 혀를 찼다. 그러고는, 조금 덜 혼자였다.',
+};
+export const WATCH_TEXT = {
+  ren: { boarded: '그 뒤를 지켜봤다. 아케치는 혼자 차에 올랐다. 창에 기댄 얼굴은 끝까지 가면을 쓰고 있었다.', stayed: '그 뒤를 지켜봤다. 아케치는 차를 보냈다. 이유는 말하지 않았지만, 알 것 같았다.' },
+  akechi: { boarded: '그 뒤를 지켜봤다. 렌은 혼자 차에 올랐다. 옆자리를 비워 둔 채로.', stayed: '그 뒤를 지켜봤다. 렌은 차를 보냈다. 바보 같은 녀석.' },
+};
 export function endingText(c, me) {
   const k = endingKey(c, me), f = c.flags || {};
   let t = ENDING_TEXT[me][k]; t = typeof t === 'function' ? t(c) : t || '';
@@ -379,6 +399,14 @@ export function endingText(c, me) {
   const tail = [];
   if (f.n2Coffee && !gone) tail.push(k === 'together' ? '커피는 르블랑에서 갚기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '빚진 커피 한 잔이 남았다.' : '커피 한 잔은 아직 빚으로 남아 있다.');
   if (f.apronTied && !gone) tail.push(me === 'ren' ? '허리 뒤의 매듭은 아직 풀지 않았다.' : '그 매듭은 내가 묶은 거였다.');
+  // 한쪽이 먼저 떠난 뒤에도 판이 이어졌다
+  const you = me === 'ren' ? 'akechi' : 'ren';
+  const mine = c.players[me].fate, theirs = c.players[you].fate;
+  if (f.lost && ['theyDied', 'theyTurned'].includes(k)) {
+    if (AFTER_TEXT[me][mine]) tail.unshift(AFTER_TEXT[me][mine]);
+    if (f['ghostSent_' + you]) tail.push(HAUNT_TEXT[me]);
+  }
+  if (f.lost && ['iDied', 'iTurned'].includes(k) && WATCH_TEXT[me][theirs]) tail.push(WATCH_TEXT[me][theirs]);
   return [t, ...tail].join(' ');
 }
 export function endingKey(c, me) {
@@ -761,6 +789,19 @@ export const LOG = {
   'moan.glass': '창 너머에서 입이 벌어졌다 닫힌다.',
   'moan.door': '문 너머에서 신음.',
   'moan.near': '어딘가에서 신음.',
+  // 한쪽이 떠난 뒤 — 좀비가 된 몸, 유령
+  'zombieStart.self': '몸이 내 것이 아니게 됐다. 다리는 제멋대로 걷고, 입은 이름 대신 소리를 낸다. 그래도 어디로 끌고 갈지는 아직 조금 고를 수 있다.',
+  'zombieGone.self': '몸이 쓰러졌다. 이상하게 가벼워졌다. 이제는 곁을 맴도는 것밖에 할 수 없다.',
+  'zMove.self': (a) => `${j(ZONE_TEXT[a.to] ? ZONE_TEXT[a.to].short : '어딘가', '으로')} 몸을 끈다.`,
+  'zHold.self': '뻗어 나가려는 팔을 한 번 붙잡았다.',
+  'zHold.same': '좀비가 멈칫한다. 뻗던 손이 허공에서 떨린다.',
+  'zHold.glass': '창 너머의 그것이 잠깐 멈춰 선다.',
+  'ghostStart.self': '숨이 멎었다. 그런데 아직 여기 있다. 손은 아무것도 붙잡지 못한다. 불빛 정도는 흔들 수 있을 것 같다.',
+  'ghostSent.self': (a) => ({ flicker: '불빛을 한 번 흔들었다.', static: '잡음 속으로 손을 뻗었다.', knock: '벽을 두 번 두드렸다.' })[a.k] || '',
+  'ghostSay.self': (a) => `(닿지 않는 말) 「${a.text}」`,
+  'ghost.flicker': (a) => (a.zone === 'dorm' ? '형광등이 한 번, 길게 깜빡였다.' : a.zone === 'market' ? '깨진 간판 불이 한 번 살아났다 꺼졌다.' : '어디선가 불빛이 한 번 흔들렸다.'),
+  'ghost.static': '귓가에 짧은 잡음이 스쳤다. 누가 숨을 들이쉬는 소리 같았다.',
+  'ghost.knock': (a) => (a.zone === 'dorm' ? '벽 너머에서 두 번, 똑똑. 그쪽엔 아무도 없을 텐데.' : '등 뒤에서 두 번, 무언가 두드리는 소리. 돌아봐도 아무도 없다.'),
   statusOn: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태가 되었다.`,
   statusOff: (a) => `[${STATUS_TEXT[a.st]}] 상태가 풀렸다.`,
   statusSeen: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태로 보인다.`,

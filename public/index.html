@@ -2217,6 +2217,10 @@ body.sheet-open:has(#prompt:not([hidden])) #sheetBody{padding-bottom:min(42vh,24
   #tutChapterBanner .tcb-title{font-size:12px;line-height:1.35}
   .hs .hsl{font-size:9px;padding:2px 4px}
 }
+
+/* 먼저 떠난 쪽: 몸을 쓰는 버튼은 흐리게(일지·지도는 그대로) */
+body.is-dead #bAct,body.is-dead #bBag,body.is-dead #bNear{opacity:.35}
+body.is-dead #goalbar{opacity:.5}
 </style>
 </head>
 <body>

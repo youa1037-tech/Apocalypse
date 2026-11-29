@@ -31,7 +31,7 @@ const ZONE_SPOTS = {
 };
 
 export function hotspotsFor(v) {
-  if (!v || !v.zone || v.phase !== 'play') return [];
+  if (!v || !v.zone || v.phase !== 'play' || v.me.dead) return [];
   const f = ZONE_SPOTS[v.zone.id];
   if (!f) return [];
   const out = f(v);
