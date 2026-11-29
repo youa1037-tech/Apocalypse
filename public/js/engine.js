@@ -75,6 +75,9 @@ export const CFG = {
   // 생존 모드(끝없음): 날마다 거칠어지고, 바깥은 조금씩 다시 차오르며, 사흘마다 보급품이 떨어진다
   SURV: { restock: [5, 1], spawnPerDay: 0.5, spawnMax: 4, nightEvents: 3, dropEvery: 3, dropItems: 3 },
   BUS_WAIT: 20, BUS_MS_PER_MIN: 10000, BUS_NEAR_MS_PER_MIN: 3000, // 차는 20분 서 있다(실제 약 3분 20초)
+  // 맞설 이유: 쓰러뜨리면 주머니(살아 있을 때 하던 일에 따라) + 그 구역은 한동안 새로 나타나지 않는다. 도망치면 떨어뜨릴 수 있다
+  POCKET: 0.65, CLEAR_MIN: 240, FLEE_DROP: [0.15, 0.35],
+  POCKETS: [['battery', 'light', 'ties'], ['food', 'can', 'choco'], ['choco', 'painkiller', 'coffee'], ['choco', 'cloth', 'hotpack'], ['bandage', 'kit', 'painkiller', 'suppressant'], ['hotpack', 'painkiller', 'blanket'], ['food', 'water', 'can', 'choco'], ['battery', 'water', 'hotpack', 'coffee']],
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -1003,6 +1006,7 @@ function survivalDrop(s) {
 export const quietDay = (s) => s.mode !== 'survival' && dayOf(s.t) === 2 && isDay(s.t);
 export function spawnZombie(s, zone, opts = {}) {
   if (quietDay(s) && !opts.of && !opts.dev) return;
+  if (s.cleared && s.cleared[zone] > s.t && !opts.of && !opts.dev && !opts.force) return; // 쓰러뜨린 자리는 한동안 조용하다
   if (!opts.force && (Object.keys(s.zombies).length >= CFG.MAX_ZOMBIES || zombieIn(s, zone))) return;
   const id = 'z' + s.nextId++;
   const zo = Math.floor(rng(s) * CFG.ORIGINS);
@@ -1581,6 +1585,13 @@ function complete(s, r, t) {
         if (z.hp <= 0) {
           delete s.zombies[z.id];
           emit(s, 'zDown', r, p.zone, { zo: z.zo, of: z.of, ty: z.ty, item: wp ? wp.kind : null });
+          if (!z.of) {
+            // 주머니: 살아 있을 때 하던 일이 남긴 것
+            const pool = CFG.POCKETS[z.zo] || CFG.POCKETS[0], n = z.ty === 'horde' ? 2 : rng(s) < CFG.POCKET ? 1 : 0;
+            for (let i = 0; i < n; i++) { const k = pickOne(s, pool); addItem(s, k, { zone: p.zone }, { found: true, ...(k === 'light' ? {} : {}) }); log(s, r, 'self', 'zLoot.self', { item: k, zo: z.zo }); }
+            if (!n) log(s, r, 'self', 'zLootNone.self', { zo: z.zo });
+            if (ZONES[p.zone].outside) { s.cleared = s.cleared || {}; s.cleared[p.zone] = s.t + CFG.CLEAR_MIN; s.noise[p.zone] = 0; log(s, r, 'self', 'zoneCleared.self', { zone: p.zone }); }
+          }
           if (o.task && o.task.kind === 'fight' && o.zone === p.zone) o.task = null;
           for (const q of ROLES) { const pp = s.players[q]; if (pp.zone === p.zone) { pp.stance = null; if (pp.autoGuard && pp.task) pp.task.paused = false; pp.autoGuard = false; } }
         }
@@ -1838,6 +1849,11 @@ export function applyCommand(s, r, cmd, now) {
       if (why) return ERR(why);
       const retreat = z && z.st !== 'idle';
       if (p.carrying) return ERR('carrying');
+      // 허둥지둥 도망치면 가방에서 뭔가 떨어진다
+      if (retreat && z.st !== 'stun' && z.st !== 'dormant' && rng(s) < CFG.FLEE_DROP[z.st === 'warn' ? 1 : 0]) {
+        const loose = bagOf(s, r).filter((i) => !['note', 'result', 'pass', 'key', 'radio', 'radio_broken'].includes(i.kind));
+        if (loose.length) { const it = pickOne(s, loose); it.loc = { zone: p.zone }; it.found = true; log(s, r, 'self', 'fleeDrop.self', { item: it.kind }); }
+      }
       const far = isFar(p.zone, to);
       const route = far ? (cmd.route === 'alley' ? 'alley' : 'main') : null;
       const dest = far ? (to === 'checkpoint' ? p.zone : to) : null;
@@ -3059,6 +3075,7 @@ export function viewFor(s, r, sinceLog = 0) {
     zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, muzzled: !!zb.muzzled, tiedTo: zb.tiedTo || null, tame: tame(zb), hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t, s) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
+    cleared: s.cleared && s.cleared[p.zone] > s.t ? Math.round(s.cleared[p.zone] - s.t) : 0,
     overlook: overlookView(s, r),
     streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * (r === 'ren' ? CFG.REN_QUIET : 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
     door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked, hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, scratching: !!Object.values(s.zombies).find((z) => z.zone === 'roof') && s.roofDoor.locked } : null,

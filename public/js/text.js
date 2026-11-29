@@ -787,6 +787,10 @@ export const LOG = {
     const made = (a.made || []).includes('water') ? ' 정수 통에 물이 한 몫 고였다.' : '';
     return `${a.day}일째 아침 06:00. ${bits.join(', ')}.${st}${made}`;
   },
+  'zLoot.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니를 뒤진다 — ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 나왔다.`,
+  'zLootNone.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니는 비어 있다.`,
+  'zoneCleared.self': (a) => `${a.zone} 근처가 조용해졌다. 한동안은 새로 나타나지 않을 것이다.`,
+  'fleeDrop.self': (a) => `허둥지둥 물러서다 ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '을')} 떨어뜨렸다.`,
   'flare.self': (a) => a.zone ? `조명탄을 당겨 ${j(a.zone, '으로')} 던진다. 붉은 불빛이 눈 위를 구른다.${a.lured ? ' 그것이 고개를 돌려 불빛 쪽으로 간다.' : ''}` : '조명탄을 당긴다. 던질 데가 없다.',
   'flare.same': (a) => `${j(a.who, '이')} 조명탄을 던진다.${a.lured ? ' 그것이 불빛을 따라간다.' : ''}`,
   'flare.glass': '창 너머로 붉은 불빛이 튄다.',
