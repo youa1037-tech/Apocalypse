@@ -69,7 +69,7 @@ function ledger(v) {
   const ride = [
     `내 이송증: ${has(v, 'pass') ? '있음' : '없음'}`,
     `${pn} 이송증: ${m.knowsPartnerPass ? '있음 (서명하는 걸 봤다)' : '모름'}`,
-    v.knowRecheck ? `재검사: 물린 자국이 있으면 탈 수 없다 (확실히 안다) · 나는 ${m.bite ? '상처가 보인다 — 탈 수 없다' : '통과할 수 있다'}` : `재검사: 무엇을 보는 검사인지 모른다${m.bite ? ' · 소매 밑 상처가 마음에 걸린다' : ''}`,
+    v.knowRecheck ? `재검사: 물린 자국이 있으면 탈 수 없다 · 나는 ${m.bite ? '상처가 보인다 — 탈 수 없다' : '통과할 수 있다'}` : `재검사: 무엇을 보는 검사인지 모른다${m.bite ? ' · 소매 밑 상처가 마음에 걸린다' : ''}`,
     `${pn} 재검사: 본인만 안다`,
   ];
   const stay = [
@@ -384,7 +384,7 @@ function hintOf(v) {
     if (z === 'eaves') push(go('checkpoint'));
     if (z === 'checkpoint' && !m.passed && v.checkpointOpen) push({ l: '검사 받기', cmd: { type: 'inspect' } });
     if (z === 'checkpoint' && m.passed) push(go('dorm'));
-    if (z === 'dorm') return { text: `곧 수신기 방송이 나온다(${left}). 그 남자는 끝까지 들으라고 했다.`, btns };
+    if (z === 'dorm') return { text: `곧 수신기 방송이 나온다(${left}). 안내 뒤에 실무 교신이 붙는다.`, btns };
     return { text: `22:15 방송을 끝까지 들으라고 했다. 숙직실 수신기까지 가야 한다(${left}).`, btns };
   }
   if (v.role === 'ren' && !m.pipe && z === 'eaves' && v.t < 60) {
@@ -877,7 +877,7 @@ const ui = {
       T('검사원', v.checkpointOpen ? (m.passed ? '통과했다' : '소매를 걷어 보이면 들여보내 준다') : '셔터가 내려가 있다', bs);
       if (v.isDay) T('큰길', '', [cmd('살피기', 'scout')]);
     }
-    if (v.stranger) out.push(card('창밖의 낯선 사람', '', '', [btn('창틀에 두기', 'data-sheet="bag"')], ' zom'));
+    if (v.stranger) out.push(card(v.stranger.man ? '창밖의 관리인' : '창밖의 낯선 사람', v.stranger.man ? '물려 있다 · 물을 청한다' : '', '', [btn('창틀에 물 두기', 'data-sheet="bag"'), ...(v.stranger.man && zid === 'dorm' ? [cmd('옥상 문 열어 들이기', 'letIn', ' dim')] : [])], ' zom'));
     for (const x of v.rationAsk || []) {
       const w = x.kind === 'water' ? '물' : '식량', eat = x.kind === 'water' ? '마신다' : '먹는다', pn = NAMES[P2.role];
       const st = `${x.mine ? (x.mine === 'take' ? `내가 ${eat}고 했다` : '양보하겠다고 했다') : '08시까지 안 고르면 내가 ' + eat} · ${esc(pn)}: ${x.partnerPicked ? '골랐다' : '고르는 중'}`;
