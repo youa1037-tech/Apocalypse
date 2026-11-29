@@ -91,7 +91,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, sip: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
+    eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -128,6 +128,9 @@ export const CFG = {
   BRACE_COST: 0.6, // 문 버티기 중 분당 기력
   SEARCH_PUSH: 0.6, // 같은 곳을 이어서 뒤질수록 소음이 이만큼씩 더 붙는다(1회 1배 → 2회 1.6배 → 3회 2.2배…)
   DEEP_CAP: 3, // 이어 뒤지기로 하루에 구역마다 더 나올 수 있는 물건 수
+  // 이어 뒤지기 등급: n번째 뒤짐에서 흔한 것 / 드문 것 / 귀한 것이 나올 몫(합 1). 깊을수록 좋은 게 나온다
+  LOOT_TIER: { 2: [0.8, 0.2, 0], 3: [0.55, 0.35, 0.1], 4: [0.35, 0.4, 0.25] },
+  HOTPACK: 35, CHOCO: 12, TOOL_MULT: 0.6,
 };
 
 // ── 지도 ───────────────────────────────────────────────────
@@ -152,7 +155,7 @@ export const isDay = (t) => { const h = clockOf(t) / 60; return h >= 6 && h < 18
 export const msPerMin = (t) => (t < CFG.OPENING_END ? CFG.OPENING_MS : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
 const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t);
-const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0 };
+const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5 };
 const FAR = new Set(['checkpoint-market', 'checkpoint-pump']);
 export const isFar = (a, b) => FAR.has([a, b].sort().join('-'));
 const HELPABLE = new Set(['search', 'fill', 'fixRadio', 'build', 'brew']);
@@ -193,6 +196,9 @@ export const PERCEIVE = {
   knock2:       P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
   penTurn:      P({ self: 'self', same: 'see' }),
   coffeeStart:  P({ self: 'self', same: 'see' }),
+  warm:         P({ self: 'self', same: 'see' }),
+  snack:        P({ self: 'self', same: 'see' }),
+  openCan:      P({ self: 'self', same: 'see' }),
   coffeeDone:   P({ self: 'self', same: 'see' }),
   mugDrink:     P({ self: 'self', same: 'see' }),
   mugPour:      P({ self: 'self', same: 'see' }),
@@ -312,6 +318,7 @@ const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'knock2', 'ins
 export const ITEM_USE = {
   kit: 'diagnose', suppressant: 'inject', bandage: 'bandage', food: 'eat', water: 'drink', jug: 'drink',
   radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate', thermos: 'sip',
+  hotpack: 'warm', choco: 'snack', can: 'openCan',
 };
 
 // ── 난수 (상태 안에 저장) ─────────────────────────────────────
@@ -360,7 +367,7 @@ export function createGame(seed, now, opts = {}) {
   addItem(s, 'thermos', { box: true }, { data: { full: false } });
   addItem(s, 'jug', { box: true }, { data: { left: 0 } }); // 빈 물통 하나
   // 상점가: 한정된 물자. 뒤질수록(각자 탐색 횟수) 더 깊이 있는 게 나온다
-  for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['food', 2], ['battery', 3], ['coffee', 3], ['water', 3], ['food', 3], ['bandage', 4], ['food', 4]]) {
+  for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['choco', 2], ['battery', 3], ['coffee', 3], ['water', 3], ['hotpack', 3], ['bandage', 4], ['can', 4]]) {
     addItem(s, k, { zone: 'market' }, { hidden: { ren: need, akechi: need } });
   }
   // 숨은 물건 (판마다 위치가 바뀜)
@@ -576,6 +583,7 @@ function startTask(s, r, kind, dur, data = {}, opts = {}) {
   if (HANDWORK.has(kind) && armLost(p)) dur *= CFG.ONEHAND_MULT * (lostOf(p).filter((x) => ARMS.includes(x)).length > 1 ? 1.4 : 1);
   if ((kind === 'move' || kind === 'retreat') && legsLost(p) && !p.supportedBy) dur *= CFG.LEG_MULT;
   if (r === 'ren' && ((kind === 'search' && ZONES[p.zone].outside) || kind === 'brew' || kind === 'reinforce')) dur /= CFG.REN_FAST;
+  if ((kind === 'reinforce' || kind === 'build') && hasKind(s, r, 'tool')) dur *= CFG.TOOL_MULT;
   p.task = { kind, dur, prog: 0, data, paused: false, blockedBy: null, interruptible: !!opts.interruptible, contested: false };
   // 달려듦 예고 중에 하던 일을 새로 시작하면 위험을 감수한 것으로 본다
   if (z && z.st === 'warn' && !['retreat', 'move', 'fight', 'push'].includes(kind)) { p.stance = 'persist'; p.autoGuard = false; }
@@ -971,7 +979,16 @@ function stepNoise(s, d) {
 }
 function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] = (s.noise[z] || 0) + n; }
 export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
-const DEEP_LOOT = { pharmacy: ['reagent', 'syringe', 'alcohol', 'reagent'], market: ['food', 'water', 'bandage', 'battery', 'cloth'], checkpoint: ['food', 'bandage', 'plank'], pump: ['water', 'cloth'], eaves: ['plank', 'cloth'], roof: ['plank'] };
+// 구역마다 잘 나오는 것이 다르다: [흔한 것, 드문 것, 귀한 것]
+const DEEP_LOOT = {
+  market:     [['food', 'water', 'cloth', 'food'], ['can', 'choco', 'hotpack', 'battery'], ['coffee', 'blanket', 'tool']],
+  pharmacy:   [['reagent', 'syringe', 'alcohol'], ['painkiller', 'bandage', 'reagent'], ['suppressant', 'kit']],
+  pump:       [['water', 'plank', 'cloth'], ['tool', 'plank', 'hotpack'], ['jug', 'blanket']],
+  checkpoint: [['bandage', 'plank'], ['food', 'hotpack', 'choco'], ['kit', 'can']],
+  eaves:      [['plank', 'cloth'], ['hotpack', 'plank'], ['blanket']],
+  roof:       [['plank'], ['tool', 'plank'], ['battery']],
+};
+const RARE_NAME = ['common', 'uncommon', 'rare'];
 export const noiseMax = (s) => (isDay(s.t) ? CFG.NOISE_SPAWN : CFG.NOISE_SPAWN_NIGHT);
 
 export const stamCap = (p) => Math.max(20, 100 - 25 * p.hunger - 35 * p.thirst);
@@ -1347,10 +1364,14 @@ function complete(s, r, t) {
       if (ZONES[z].outside && DEEP_LOOT[z] && st.n >= 2) {
         s.deep = s.deep || {};
         const key = z + '_' + dayOf(s.t), used = s.deep[key] || 0;
-        if (used < CFG.DEEP_CAP && rng(s) < Math.min(0.22 * (st.n - 1), 0.7)) {
-          const pool = DEEP_LOOT[z], k = pool[Math.floor(rng(s) * pool.length)];
-          addItem(s, k, { zone: z }); s.deep[key] = used + 1; found.push(k);
-          log(s, r, 'self', 'searchDeep.self', { item: k, n: st.n });
+        if (used < CFG.DEEP_CAP && rng(s) < Math.min(0.3 * (st.n - 1), 0.8)) {
+          const odds = CFG.LOOT_TIER[Math.min(4, st.n)], x = rng(s);
+          let tier = x < odds[0] ? 0 : x < odds[0] + odds[1] ? 1 : 2;
+          const tiers = DEEP_LOOT[z]; while (!tiers[tier] || !tiers[tier].length) tier--;
+          const pool = tiers[tier], k = pool[Math.floor(rng(s) * pool.length)];
+          addItem(s, k, { zone: z }, CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : k === 'jug' ? { data: { left: 0 } } : {}); s.deep[key] = used + 1; found.push(k);
+          log(s, r, 'self', tier === 2 ? 'searchRare.self' : 'searchDeep.self', { item: k, n: st.n, tier: RARE_NAME[tier] });
+          if (tier === 2) feat(s, 'rareFind', { who: r, item: k, zone: z });
         }
       }
       log(s, r, 'self', found.length ? 'searchDone.found' : 'searchDone.none', { items: found, zone: z });
@@ -1534,6 +1555,27 @@ function complete(s, r, t) {
       if (bagLoad(s, r) > CFG.CAP) { made.loc = { zone: p.zone }; made.found = true; }
       emit(s, 'brewDone', r, p.zone, { item: t.data.id });
       feat(s, 'brew', { who: r, item: t.data.id });
+      break;
+    }
+    case 'warm':
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      p.cold = Math.max(0, (p.cold || 0) - CFG.HOTPACK);
+      emit(s, 'warm', r, p.zone, {});
+      break;
+    case 'snack':
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      p.stamina = Math.min(stamCap(p), p.stamina + CFG.CHOCO);
+      emit(s, 'snack', r, p.zone, {});
+      break;
+    case 'openCan': {
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      addItem(s, 'food', { bag: r });
+      const room = bagLoad(s, r) + 1 <= CFG.CAP;
+      addItem(s, 'food', room ? { bag: r } : { zone: p.zone });
+      emit(s, 'openCan', r, p.zone, {});
       break;
     }
     case 'medicate':
