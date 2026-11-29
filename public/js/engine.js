@@ -2886,6 +2886,12 @@ function morning(s) {
   s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null }, ration: Object.keys(ration).length ? { ...ration, need: [...deferred] } : null };
   for (const r of ROLES) s.players[r].mready = false;
   s.phase = 'morning';
+  // 마지막 한 몫을 고를 일이 없으면 아침 화면 없이 바로 하루가 시작된다(한 줄로만 알린다)
+  if (!s.morning.ration) {
+    for (const r of ROLES) { const p = s.players[r]; if (!p.dead && !p.boarded) log(s, r, 'self', 'morningNote.self', { day, water: rep[r].water, food: rep[r].food, hunger: p.hunger || 0, thirst: p.thirst || 0, stock: p.zone === 'dorm' ? stockCounts(s) : null, made }); }
+    for (const r of ROLES) s.players[r].mready = true;
+    beginDay(s, s.lastReal || 0);
+  }
   // 오늘 하루 일정과 다음 아침
   const at = (t, kind, data = {}) => s.sched.push({ t, kind, data, done: false });
   at(tAt(day, 7), 'gateOpen');
@@ -2912,7 +2918,12 @@ function morningCmd(s, r, cmd, now) {
   }
   if (cmd.type !== 'startDay') return ERR('morning');
   s.players[r].mready = true;
-  if (ROLES.every((q) => s.players[q].mready || s.players[q].dead || s.players[q].boarded)) {
+  if (ROLES.every((q) => s.players[q].mready || s.players[q].dead || s.players[q].boarded)) beginDay(s, now);
+  return OK;
+}
+function beginDay(s, now) {
+  const mo = s.morning;
+  {
     resolveRation(s);
     const pk = (q) => (mo.diary[q] && mo.diary[q].pick >= 0 ? mo.moments[mo.diary[q].pick] : null);
     s.diary.push({ day: mo.day - 1, feats: mo.feats || [], picks: { ren: pk('ren'), akechi: pk('akechi') }, lines: { ren: mo.diary.ren ? mo.diary.ren.line : '', akechi: mo.diary.akechi ? mo.diary.akechi.line : '' } });
@@ -2922,7 +2933,6 @@ function morningCmd(s, r, cmd, now) {
     for (const q of ROLES) { const pq = s.players[q]; if (pq.ghost) pq.ghost.left = CFG.GHOST_SIGNALS; if (pq.zhold) pq.zhold.left = CFG.ZHOLD; }
     if (s.flags && s.flags.sentBus && !s.flags.lastMeal) startLastMeal(s, mo.rep);
   }
-  return OK;
 }
 
 
