@@ -2993,7 +2993,7 @@ export function viewFor(s, r, sinceLog = 0) {
     bcast: s.bcast && (p.zone === 'dorm' || !!hasKind(s, r, 'radio')), bcastAt: CFG.BCAST_EARLY,
     skip: skipOk(s) ? { to: skipTarget(s), partnerVote: o.skipVote } : null,
     log: s.logs[r].filter((e) => e.id > sinceLog),
-    cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY },
+    cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY, days: CFG.DAYS, busDays: CFG.BUSES.map((b) => b.day) },
     day: dayOf(s.t), isDay: isDay(s.t), busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
     stock: p.zone === 'dorm' ? stockCounts(s) : null,
     gateHours: s.t >= CFG.CHECKPOINT_CLOSE,
