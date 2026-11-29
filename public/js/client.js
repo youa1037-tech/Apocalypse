@@ -78,7 +78,7 @@ function ledger(v) {
   const earned = t.trips ? `이번 판에 길어 온 물 ${t.water} · 가져온 식량 ${t.food} · 원정 ${t.trips}번${t.carry ? ` · 함께 든 길 ${t.carry}번` : ''}` : '';
   return { ride, stay, mornings, earned, canRide: has(v, 'pass') && !m.bite };
 }
-const busWindow = (v) => v.busAt != null && v.t >= v.busAt - 720 && v.t < v.busAt + 15;
+const busWindow = (v) => v.busAt != null && v.t >= v.busAt - 720 && v.t < v.busAt + CFG.BUS_WAIT;
 function ledgerHtml(v) {
   const L = ledger(v);
   return `<div class="ledger"><div><div class="lh">탄다</div>${L.ride.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div><div><div class="lh">차를 보내고 남는다</div>${L.stay.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div></div>${L.earned ? `<p class="dim" style="margin:6px 0 0">${esc(L.earned)}</p>` : ''}`;
@@ -234,6 +234,40 @@ const unlocked = (v, k) => !UNLOCK[k] || UNLOCK[k].when(v);
 const SURV_KEY = 'saebyeok-survival-best', CLEAR_KEY = 'saebyeok-cleared';
 const survBest = () => { try { return +localStorage.getItem(SURV_KEY) || 0; } catch { return 0; } };
 const survivalOpen = () => { try { if (localStorage.getItem(CLEAR_KEY) || new URLSearchParams(location.search).has('dev')) return true; const l = JSON.parse(localStorage.getItem('saebyeok-local-v9') || 'null'); return !!(l && l.archive && l.archive.length); } catch { return false; } };
+// ── 상황 대사 칩 + 속마음(나만 보인다) ──
+// 지금 상황에 맞는 대사 셋. 누르면 바로 보낸다(✎를 켜면 입력창에 넣기만 한다). 속마음은 캐입의 실마리
+const CHIPS = {
+  zombie: { ren: ['(가까이 온다.)', '뒤로 물러나.', '내가 막을게.', '…괜찮아?'], akechi: ['(하필 지금.)', '물러서. 방해야.', '왼쪽 맡아.', '다친 데 없어?'] },
+  bus1: { ren: ['(자리는 하나.)', '네가 타.', '…한 자리래.', '둘 다 남자.'], akechi: ['(자리는 하나. 계산은 간단하다.)', '네가 타. 토 달지 말고.', '자리가 하나뿐이네.', '…너라면 어떻게 할 건데.'] },
+  bus: { ren: ['(정할 시간이 많지 않다.)', '같이 가자.', '너 먼저 타.', '…어떻게 할래?'], akechi: ['(차는 기다려 주지 않는다.)', '타. 생각은 차에서 해.', '난 남을게.', '…같이 가는 거지?'] },
+  myBite: { ren: ['(소매 아래가 화끈거린다. 말해야 할까.)', '…아무것도 아니야.', '잠깐 앉을게.', '할 말이 있어.'], akechi: ['(들키면 안 된다.)', '신경 쓰지 마.', '조금 지쳤을 뿐이야.', '…아마미야, 잠깐.'] },
+  arrive: { ren: ['(돌아왔다.)', '왔어?', '늦었네.', '다친 데는?'], akechi: ['(…늦었어.)', '꽤 오래 걸렸네.', '무사하네.', '뭐 좀 건졌어?'] },
+  back: { ren: ['(아직 깨어 있었다.)', '다녀왔어.', '이거 가져왔어.', '별일 없었어?'], akechi: ['(기다린 건가.)', '돌아왔어.', '밖은 엉망이야.', '자고 있을 줄 알았는데.'] },
+  coffee: { ren: ['(아직 따뜻하다.)', '커피 마셔.', '식기 전에.', '르블랑 거만은 못해.'], akechi: ['(커피 냄새.)', '…네가 내렸어?', '고마워. 일단은.', '르블랑 맛은 아니네.'] },
+  baseRadio: { ren: ['(무전기가 조용하다.)', '어디야?', '불 켜 둘게.', '조심해.'], akechi: ['(소식이 없다.)', '어디쯤이야.', '불 켜 뒀어.', '늦으면 문 잠근다.'] },
+  outRadio: { ren: ['(돌아갈 길이 멀다.)', '곧 돌아갈게.', '불 좀 켜 줘.', '여기 좀비 있어.'], akechi: ['(무전기 너머가 조용하다.)', '곧 가.', '불 켜 둬.', '여긴 조용해. 아직은.'] },
+  night: { ren: ['(…조용하다.)', '못 자겠어.', '먼저 자. 내가 볼게.', '아케치, 깨어 있어?'], akechi: ['(숨소리만 들린다.)', '자. 내가 볼게.', '…안 자?', '내일은 상점가 쪽이야.'] },
+  morning: { ren: ['(아침이다. 아직 둘이다.)', '좋은 아침.', '오늘은 어디부터?', '잘 잤어?'], akechi: ['(또 하루.)', '…아침이네.', '오늘 계획부터 정하자.', '잠은 좀 잤어?'] },
+  glass: { ren: ['(유리 너머로는 말이 안 닿는다. 손짓으로.)'], akechi: ['(유리 너머로는 말이 안 닿는다. 손짓으로.)'] },
+  idle: { ren: ['', '응.', '알았어.', '…고마워.'], akechi: ['', '그래.', '알았어.', '…뭐.'] },
+};
+function chipCtx(v, ui) {
+  const m = v.me, p = v.partner, ch = v.channel;
+  if (m.dead || v.phase !== 'play' || p.dead) return null;
+  const together = ch === 'same';
+  if (ch === 'glass') return 'glass';
+  if (ch === 'none') return null;
+  const z = v.zone.zombie;
+  if (together && z && z.st !== 'dormant' && !z.tame) return 'zombie';
+  if (v.busAt != null && (v.busHere || (v.busAt - v.t >= 0 && v.busAt - v.t < 40))) return v.busSeats === 1 ? 'bus1' : 'bus';
+  if (together && m.bite) return 'myBite';
+  if (together && ui.arrive && Date.now() - ui.arrive.at < 90000) return ui.arrive.who === 'partner' ? 'arrive' : 'back';
+  if (together && v.zone.table && v.zone.table.some((x) => x.full && x.hot)) return 'coffee';
+  if (ch === 'radio') return ['dorm', 'roof'].includes(m.zone) ? 'baseRadio' : 'outRadio';
+  if (together && !v.isDay && m.zone === 'dorm') return 'night';
+  if (together && v.isDay && +clock(v.t).slice(0, 2) < 8) return 'morning';
+  return together ? 'idle' : null;
+}
 const has = (v, k) => v.me.bag.some((i) => i.kind === k);
 function goalsOf(v, ui) {
   const m = v.me, inside = m.zone === 'dorm';
@@ -482,7 +516,7 @@ const ui = {
       }
     }
     if (!v) return;
-    MS_NOW = msPerMin(v.t) / (v.speed || 1);
+    MS_NOW = (v.msMin || msPerMin(v.t)) / (v.speed || 1);
     this.renderTabs(v);
     $('#bDev').hidden = !(v.dev && !this.host.local);
     this.renderBand(v);
@@ -496,6 +530,7 @@ const ui = {
     this.renderQuick(v);
     this.renderTask(v);
     this.renderNoise(v);
+    this.renderChips(v);
     if (v.phase === 'play' && !this.host.tutorial) { this.unl = this.unl || {}; const ur = (this.unl[v.role] = this.unl[v.role] || {}); for (const [k, u] of Object.entries(UNLOCK)) { if (ur[k] === undefined) ur[k] = u.when(v); else if (!ur[k] && u.when(v)) { ur[k] = true; toast(u.msg, 4500); } } }
     this.renderStreak(v);
     this.renderSurv(v);
@@ -535,7 +570,7 @@ const ui = {
     const until = (h) => { let d = h * 60 - cm; if (d <= 0) d += 1440; return d; };
     let dl;
     if (v.lastScene) dl = `마지막 장면 ${dur(v.lastScene.left)}`;
-    else if (v.busHere) dl = `차 출발 05:15 · ${dur(until(5.25))}`;
+    else if (v.busHere) dl = `차 출발 05:20 · ${dur(until(5 + CFG.BUS_WAIT / 60))}`;
     else if (v.t < v.busAt && v.busAt - v.t <= 180) dl = `이송 차량 05:00 · ${dur(v.busAt - v.t)}`;
     else if (v.day === 1 && v.checkpointOpen) dl = `검문 마감 ${dur((v.closeAt || 150) - v.t)}`;
     else if (v.isDay) dl = cm < 17 * 60 && v.checkpointOpen ? `검문 마감 ${dur(until(17))}` : `해 질 녘 ${dur(until(18))}`;
@@ -1141,7 +1176,8 @@ const ui = {
     const m = v.me;
     const left = Math.max(0, v.busAt - v.t), hh = Math.floor(left / 60), mm = Math.round(left % 60);
     const surv = v.mode === 'survival';
-    const bus = surv ? `${v.day}일째${survBest() ? ` · 최고 ${survBest()}` : ''}` : v.busHere ? '와 있다' : hh >= 3 ? `${hh}시간` : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
+    const busLeft = v.busHere ? Math.max(0, Math.ceil((v.busAt + CFG.BUS_WAIT - v.t) * (v.msMin || 10000) / 1000)) : 0;
+    const bus = surv ? `${v.day}일째${survBest() ? ` · 최고 ${survBest()}` : ''}` : v.busHere ? `떠나기까지 ${Math.floor(busLeft / 60)}:${String(busLeft % 60).padStart(2, '0')}` : hh >= 3 ? `${hh}시간` : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
     const st = m.lastStock;
     const stock = st ? `물${st.water} 식${st.food}<small>${clock(st.t)}</small>` : '<small>못 봄</small>';
     const d = v.zone.door ? { ...v.zone.door, t: v.t, live: true } : m.lastDoor;
@@ -1156,6 +1192,25 @@ const ui = {
     const seesBeacon = ['dorm', 'roof', 'checkpoint', 'eaves', 'market', 'pump'].includes(m.zone);
     const bOn = seesBeacon && m.beacon && m.beacon.on;
     const html = `<div class="svr">${cell(surv ? '끝없는 밤' : `D${v.day} · 버스`, bus, !surv && left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
+    el.hidden = false;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  },
+  renderChips(v) {
+    const form = $('#sayForm'); if (!form) return;
+    let el = $('#chips');
+    if (!el) { el = document.createElement('div'); el.id = 'chips'; form.before(el); }
+    // 누가 방금 들어왔나
+    const mz = v.me.zone, pz = v.partner.zone;
+    if (this.pz !== undefined && pz === mz && !v.partner.dead) {
+      if (this.mz !== mz) this.arrive = { who: 'me', at: Date.now() };
+      else if (this.pz !== mz) this.arrive = { who: 'partner', at: Date.now() };
+    }
+    this.pz = pz; this.mz = mz;
+    const ctx = this.host.tutorial ? null : chipCtx(v, this);
+    if (!ctx) { el.hidden = true; return; }
+    const L = CHIPS[ctx][v.role];
+    const thought = L[0], lines = L.slice(1).filter((x) => !(this.chipSent || {})[x] || Date.now() - this.chipSent[x] > 120000);
+    const html = `${thought ? `<div class="thought">${esc(thought)}</div>` : ''}${lines.length ? `<div class="chiprow">${lines.map((t) => `<button type="button" class="chip" data-act="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip ed${this.chipEdit ? ' on' : ''}" data-act="chipEdit" title="고쳐 쓰기">✎</button></div>` : ''}`;
     el.hidden = false;
     if (el.innerHTML !== html) el.innerHTML = html;
   },
@@ -1435,7 +1490,7 @@ const ui = {
     return `<div class="sh">속도</div><div class="row wrap">${[1, 4, 10].map((x) => `<button class="btn sm${v.speed === x ? ' inv' : ''}" data-dev='{"op":"speed","v":${x}}'>×${x}</button>`).join('')}<button class="btn sm" data-dev='{"op":"pause"}'>${v.paused ? '재개' : '정지'}</button></div>
       <div class="sh">물림 결과</div><div class="row wrap">${Object.entries(modes).map(([k, t]) => `<button class="btn sm${v.biteMode === k ? ' inv' : ''}" data-dev='{"op":"biteMode","v":"${k}"}'>${t}</button>`).join('')}</div>
       <div class="sh">시간 이동</div><div class="row wrap">${[[145, '1일 00:25'], [470, '2일 05:50'], [1060, '2일 17:40'], [1850, '3일 04:50'], [3290, '4일 04:50'], [4500, '4일 21:00'], [4730, '5일 04:50']].map(([t, l]) => `<button class="btn sm" data-dev='{"op":"jump","t":${t}}'>${l}</button>`).join('')}</div>
-      <div class="sh">사건</div><div class="row wrap"><button class="btn sm" data-dev='{"op":"spawn","zone":"${v.me.zone}"}'>여기에 좀비</button><button class="btn sm" data-dev='{"op":"end"}'>밤 끝내기</button>${this.host.local ? '<button class="btn sm" data-act="restart">새 판</button>' : ''}</div>
+      <div class="sh">사건</div><div class="row wrap"><button class="btn sm" data-dev='{"op":"spawn","zone":"${v.me.zone}"}'>여기에 좀비</button><button class="btn sm" data-dev='{"op":"end"}'>결산으로</button>${this.host.local ? '<button class="btn sm" data-act="restart">새 판</button>' : ''}</div>
       <p class="dim">새벽 판정 미리보기(${esc(NAMES[v.role])}): ${esc(RESULT_CARD.dawn[v.devInfo ? v.devInfo.dawn : 'normal'])} · 열쇠 위치: ${esc(zname(v.devInfo ? v.devInfo.keyAt : ''))}</p>`;
   },
   prologuePages(role) {
@@ -1660,11 +1715,17 @@ document.addEventListener('click', (e) => {
     const w = $('#scenewrap'); if (w) { w.classList.remove('tapfx'); void w.offsetWidth; w.classList.add('tapfx'); }
     b.classList.remove('pressed'); void b.offsetWidth; b.classList.add('pressed');
     if (d.hsoff) { toast(d.hsmsg || (d.hs === 'pipe' ? '이미 확인했다.' : '지금은 갈 수 없다.')); return; }
-    if (b.classList.contains('busy')) { toast('하던 일을 먼저 끝내야 한다.'); return; }
+    if (b.classList.contains('busy')) { toast('하던 일부터 마무리해야 한다.'); return; }
     try { localStorage.setItem('saebyeok-hs-seen', '1'); } catch { /* */ }
     document.body.classList.add('hs-seen');
   }
   if (d.act === 'actMore') { ui.actMore = !ui.actMore; return; }
+  if (d.act === 'chipEdit') { ui.chipEdit = !ui.chipEdit; ui.refresh(); return; }
+  if (d.act === 'chip') {
+    if (ui.chipEdit) { const i = $('#say'); i.value = d.t; i.focus(); ui.chipEdit = false; ui.refresh(); return; }
+    ui.chipSent = ui.chipSent || {}; ui.chipSent[d.t] = Date.now();
+    ui.send({ type: 'say', text: d.t, face: ui.face || null }); ui.refresh(); return;
+  }
   if (d.act === 'nbZone') { ui.nbZone = ui.nbZone === d.z ? null : d.z; ui.refresh(); return; }
   if (d.act === 'autoSearch') { ui.autoSearch = !ui.autoSearch; ui.refresh(); return; }
   if (d.act === 'dlgNext') { const st = ui.dq && ui.dq[ui.role]; if (st) { if (st.queue.length) st.skip = true; else st.at = Date.now() - 60000; } ui.prev.dlg = null; ui.refresh(); return; }

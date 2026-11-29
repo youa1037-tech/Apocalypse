@@ -73,7 +73,8 @@ export const CFG = {
   JOURNAL_MAX: 300,
   // 생존 모드(끝없음): 날마다 거칠어지고, 바깥은 조금씩 다시 차오르며, 사흘마다 보급품이 떨어진다
   SURV: { restock: [5, 1], spawnPerDay: 0.5, spawnMax: 4, nightEvents: 3, dropEvery: 3, dropItems: 3 },
-  PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
+  BUS_WAIT: 20, BUS_MS_PER_MIN: 10000, BUS_NEAR_MS_PER_MIN: 3000, // 차는 20분 서 있다(실제 약 3분 20초)
+  PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
   PAINKILLER: 30,          // 진통제: 기력 회복량
@@ -155,9 +156,11 @@ export const dayOf = (t) => Math.floor((T0 + t) / 1440) + 1;    // 며칠째
 export const tAt = (day, h) => (day - 1) * 1440 + h * 60 - T0;  // day일째 h시의 t
 export const isDay = (t) => { const h = clockOf(t) / 60; return h >= 6 && h < 18; };
 // 지금 게임 1분이 실제 몇 ms인가
-export const msPerMin = (t) => (t < CFG.OPENING_END ? CFG.OPENING_MS : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
+// 이송 차량 앞뒤는 시간이 느려진다: 04:30~05:00 게임 1분 = 실제 3초, 차가 서 있는 동안은 10초 — 고민할 틈
+const busSlow = (t) => { for (const b of CFG.BUSES) { const a = tAt(b.day, 4.5), h = tAt(b.day, 5), g = tAt(b.day, 5 + CFG.BUS_WAIT / 60); if (t >= h && t < g) return CFG.BUS_MS_PER_MIN; if (t >= a && t < h) return CFG.BUS_NEAR_MS_PER_MIN; } return 0; };
+export const msPerMin = (t, s) => (t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
-const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t);
+const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t, s);
 const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5 };
 const FAR = new Set(['checkpoint-market', 'checkpoint-pump']);
 export const isFar = (a, b) => FAR.has([a, b].sort().join('-'));
@@ -411,14 +414,14 @@ export function createGame(seed, now, opts = {}) {
   CFG.BUSES.forEach((b, i) => {
     at(tAt(b.day, 4.5), 'pa', { key: i === 0 ? 'paBus1' : 'paBus2' });
     at(tAt(b.day, 5), 'bus', { n: i, seats: b.seats });
-    at(tAt(b.day, 5.25), 'busGone', { n: i });
+    at(tAt(b.day, 5 + CFG.BUS_WAIT / 60), 'busGone', { n: i });
   });
   return s;
 }
 
 // 둘이 해낸 일 — 일지와 결산, 탈출 결정에 남는다
 export function nextBusAt(s) {
-  if (s.mode === 'survival') return null; for (const b of CFG.BUSES) if (s.t < tAt(b.day, 5.25)) return tAt(b.day, 5); return tAt(CFG.BUSES[CFG.BUSES.length - 1].day, 5); }
+  if (s.mode === 'survival') return null; for (const b of CFG.BUSES) if (s.t < tAt(b.day, 5 + CFG.BUS_WAIT / 60)) return tAt(b.day, 5); return tAt(CFG.BUSES[CFG.BUSES.length - 1].day, 5); }
 function feat(s, key, a = {}) { s.feats.push({ t: Math.round(s.t), day: dayOf(s.t), key, a }); }
 function addMark(p, m) {
   if (p.marks.some((x) => x.zone === m.zone && x.tag === m.tag && x.item === m.item && x.text === m.text)) return;
@@ -627,7 +630,7 @@ function tableLook(s, r, silent) {
   log(s, r, 'see', 'table.see', { n: ms.length, hot, cold: full - hot, empty: ms.length - full });
 }
 const KNOCK_PACT_RE = /(두|2)\s*번/;
-// 펜을 돌려 내민 것에 대한 대답: write(자기 이름부터) · let(종이에서 손을 뗀다) · hold(계속 누른다 / 끝내 안 잡는다)
+// 펜을 돌려 내민 것에 대한 대답: write(자기 이름부터) · let(종이에서 손을 뗀다) · hold(계속 누른다 / 마지막까지 안 잡는다)
 function resolvePenTurn(s, ans, timeout) {
   const pt = s.penTurn; if (!pt) return;
   s.penTurn = null;
@@ -677,7 +680,7 @@ export function advance(s, now) {
   let ms = Math.min(now - s.lastReal, 10 * 60 * 1000);
   s.lastReal = now;
   while (ms > 1e-6 && s.phase === 'play') {
-    const rate = msPerMin(s.t) / s.speed; // 실제 ms / 게임 분
+    const rate = msPerMin(s.t, s) / s.speed; // 실제 ms / 게임 분
     const d = Math.min(CFG.STEP, ms / rate);
     step(s, d);
     ms -= d * rate;
@@ -3026,7 +3029,7 @@ export function viewFor(s, r, sinceLog = 0) {
     carvings: ((s.carvings || {})[p.zone] || []).map((c) => ({ text: c.text, by: c.by, day: c.day })),
     box: p.zone === 'dorm' ? boxItems(s).map((i) => itemView(s, i, r)) : null,
     sill: ZONES[p.zone].sill && !s.base.boards ? sillItems(s).map((i) => itemView(s, i, r)) : null,
-    zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, muzzled: !!zb.muzzled, tiedTo: zb.tiedTo || null, tame: tame(zb), hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
+    zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, muzzled: !!zb.muzzled, tiedTo: zb.tiedTo || null, tame: tame(zb), hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t, s) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
     overlook: overlookView(s, r),
@@ -3101,13 +3104,13 @@ export function viewFor(s, r, sinceLog = 0) {
   const v = {
     role: r, t: s.t, phase: s.phase, paused: s.paused, pauseReason: s.pauseReason, speed: s.speed, dev: s.dev, biteMode: s.dev ? s.biteMode : undefined,
     me, zone, partner, tug,
-    channel: chatChannel(s, r), radio: !!radioLink(s),
+    channel: chatChannel(s, r), radio: !!radioLink(s), msMin: msPerMin(s.t, s),
     closeAt: s.heard[r].closeAt || null, checkpointOpen: s.checkpointOpen, regOpen: s.regOpen,
     bcast: s.bcast && (p.zone === 'dorm' || !!hasKind(s, r, 'radio')), bcastAt: CFG.BCAST_EARLY,
     skip: skipOk(s) ? { to: skipTarget(s), partnerVote: o.skipVote } : null,
     log: s.logs[r].filter((e) => e.id > sinceLog),
     cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY, days: CFG.DAYS, busDays: CFG.BUSES.map((b) => b.day) },
-    day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), mode: s.mode || 'story', drop: s.mode === 'survival' && s.drop && s.t - s.drop.t < 360 ? s.drop.zone : null, busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.mode === 'survival' ? 0 : s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
+    day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), mode: s.mode || 'story', drop: s.mode === 'survival' && s.drop && s.t - s.drop.t < 360 ? s.drop.zone : null, busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.mode === 'survival' ? 0 : s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5 + CFG.BUS_WAIT / 60) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5 + CFG.BUS_WAIT / 60),
     stock: p.zone === 'dorm' ? stockCounts(s) : null,
     gateHours: s.t >= CFG.CHECKPOINT_CLOSE,
   };
