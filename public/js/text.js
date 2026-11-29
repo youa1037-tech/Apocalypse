@@ -127,6 +127,7 @@ export const TASK_TEXT = {
 
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
 export const FEAT_TEXT = {
+  ration: (a) => { const w = a.kind === 'water' ? '물' : '식량'; return a.split ? `마지막 ${w}을 반씩 나눴다.` : a.bothGave ? `둘 다 마지막 ${w}을 양보했다. 아무도 손대지 않았다.` : `${j(NAMES[a.giver] || a.giver, '이')} ${NAMES[a.taker] || a.taker}에게 마지막 ${w}을 양보했다.`; },
   fill: (a) => `${j(a.who, '이')} 급수소에서 물통을 ${a.left}번 분량 채웠다.`,
   home: (a) => `${j(a.who, '이')} ${a.dest}에서 돌아왔다 — 물 ${a.water} · 식량 ${a.food}${a.other ? ` · 그 밖에 ${a.other}개` : ''}.`,
   carryHome: (a) => `${j(a.who, '와')} ${j(a.to, '이')} 물통을 함께 들고 돌아왔다.`,
@@ -399,6 +400,11 @@ export function endingText(c, me) {
   const tail = [];
   if (f.n2Coffee && !gone) tail.push(k === 'together' ? '커피는 르블랑에서 갚기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '빚진 커피 한 잔이 남았다.' : '커피 한 잔은 아직 빚으로 남아 있다.');
   if (f.apronTied && !gone) tail.push(me === 'ren' ? '허리 뒤의 매듭은 아직 풀지 않았다.' : '그 매듭은 내가 묶은 거였다.');
+  // 아침 배급의 기억
+  const youR = me === 'ren' ? 'akechi' : 'ren';
+  if (f.bothGave) tail.push('둘 다 양보만 하다가 마지막 한 몫을 그대로 남긴 아침이 있었다.');
+  else if (f['gave_' + youR] && !f['gave_' + me]) tail.push(me === 'ren' ? '아침마다 밀려오던 그 한 병을 아직 갚지 못했다.' : '렌이 밀어 준 몫은 계산에 넣지 않기로 했다. 계산하면 질 것 같아서.');
+  else if (f['gave_' + me] && !f['gave_' + youR]) tail.push(me === 'ren' ? '내 몫을 밀어 준 아침이 있었다. 그는 아무 말 없이 받았다.' : '몫을 양보한 건 이쪽이었다. 그걸 생색낼 생각은 없다.');
   // 한쪽이 먼저 떠난 뒤에도 판이 이어졌다
   const you = me === 'ren' ? 'akechi' : 'ren';
   const mine = c.players[me].fate, theirs = c.players[you].fate;
@@ -650,6 +656,13 @@ export const LOG = {
   'search.same': '{who:이} 주변을 뒤진다.',
   'searchDone.found': (a) => `뒤져서 찾았다: ${a.items.map((k) => ITEM_TEXT[k].name).join(', ')}.`,
   'searchDone.none': '더 찾을 만한 건 없어 보인다.',
+  'ration.self': (a) => {
+    const w = a.kind === 'water' ? '물' : '식량', v = a.kind === 'water' ? '마셨다' : '먹었다';
+    if (a.split) return `한 몫을 반씩 나눠 ${v}. 허기도 갈증도 그대로지만, 더 나빠지지는 않았다.`;
+    if (a.bothGave) return `둘 다 양보했다. 마지막 ${w}은 그대로 남았다.`;
+    if (a.me === a.giver) return `마지막 ${w}을 ${NAMES[a.taker]}에게 밀어 주었다.`;
+    return `${j(NAMES[a.giver], '이')} 마지막 ${w}을 밀어 주었다. ${v}.`;
+  },
   'searchDeep.self': (a) => `더 깊숙이 손을 넣었다. ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 걸려 나온다. 소리가 꽤 났다.`,
   'special.ren.eaves': '(배수관 뒤쪽 벽에 테이프를 뜯어낸 흔적이 남아 있다. 누군가 이 벽을 탔다.)',
   'special.ren.door': '(옥상 철문 걸쇠는 안쪽에서만 걸리는 구조다. 안에서 열어 주기만 하면 검문대를 거치지 않고 들어올 수 있다.)',

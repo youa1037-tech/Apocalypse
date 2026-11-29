@@ -2138,38 +2138,87 @@ function stockCounts(s) {
   for (const i of dormStock(s)) { if (i.kind === 'water') water++; if (i.kind === 'jug') water += i.data.left; if (i.kind === 'food') food++; }
   return { water, food };
 }
-function consume(s, r, kind) {
+// 아침 배급: 가방 것부터 먹고, 숙직실 비축이 둘 몫에 모자라면 누가 먹을지 둘이 고른다
+const RATION_KINDS = ['water', 'food'];
+function stockCount(s, kind) { const c = stockCounts(s); return kind === 'water' ? c.water : c.food; }
+function bagConsume(s, r, kind) {
+  const it = bagOf(s, r).find((x) => x.kind === kind) || (kind === 'water' ? bagOf(s, r).find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
+  if (!it) return null;
+  if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1); else delete s.items[it.id];
+  return 'bag';
+}
+function stockConsume(s, kind) {
+  const it = dormStock(s).find((x) => x.kind === kind) || (kind === 'water' ? dormStock(s).find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
+  if (!it) return null;
+  if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1); else delete s.items[it.id];
+  return 'stock';
+}
+// got: true(먹었다) / false(못 먹었다) / 'half'(나눠 먹었다 — 그날 갈증·허기가 늘지도 풀리지도 않는다)
+function applyNeeds(s, r, rep) {
   const p = s.players[r];
-  const pools = [bagOf(s, r)];
-  if (p.zone === 'dorm') pools.push(dormStock(s));
-  for (const [i, pool] of pools.entries()) {
-    const it = pool.find((x) => x.kind === kind) || (kind === 'water' ? pool.find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
-    if (!it) continue;
-    if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1);
-    else delete s.items[it.id];
-    return i === 0 ? 'bag' : 'stock';
+  const w = rep.water, f = rep.food;
+  p.thirst = w === 'half' ? p.thirst : w ? 0 : p.thirst + 1;
+  p.hunger = f === 'half' ? p.hunger : f ? 0 : p.hunger + 1;
+  const hp0 = p.hp;
+  if (p.thirst >= 2) p.hp -= 30;
+  if (p.hunger >= 3) p.hp -= 20;
+  p.hp = Math.max(0, p.hp);
+  if (p.hp <= 0) p.down = true;
+  rep.hp = p.hp - hp0;
+}
+function resolveRation(s) {
+  const mo = s.morning, ra = mo && mo.ration;
+  if (!ra) return;
+  for (const kind of RATION_KINDS) {
+    const x = ra[kind]; if (!x) continue;
+    const pk = (q) => x.pick[q] || 'take';
+    const takers = x.need.filter((q) => pk(q) === 'take');
+    let out;
+    if (takers.length === 1) {
+      const t = takers[0], g = x.need.find((q) => q !== t);
+      mo.rep[t][kind] = stockConsume(s, kind); mo.rep[g][kind] = null;
+      out = { kind, taker: t, giver: g };
+      s.flags['gave_' + g] = (s.flags['gave_' + g] || 0) + 1;
+    } else if (takers.length === 2) {
+      // 둘 다 먹겠다 — 한 몫을 반씩 나눈다
+      stockConsume(s, kind);
+      for (const q of x.need) mo.rep[q][kind] = 'half';
+      out = { kind, split: true };
+    } else {
+      // 둘 다 양보했다 — 아무도 먹지 않았다. 몫은 그대로 남는다
+      for (const q of x.need) mo.rep[q][kind] = null;
+      out = { kind, bothGave: true };
+      s.flags.bothGave = (s.flags.bothGave || 0) + 1;
+    }
+    feat(s, 'ration', out);
+    for (const q of ROLES) log(s, q, 'self', 'ration.self', { ...out, me: q });
   }
-  return null;
+  for (const q of ra.need) applyNeeds(s, q, mo.rep[q]);
+  mo.ration = null;
 }
 function morning(s) {
   const day = dayOf(s.t);
   const rep = {};
+  const eat = [];
   for (const r of ROLES) {
     const p = s.players[r];
     rep[r] = { water: null, food: null, hp: 0 };
     if (p.dead || p.boarded) continue;
     if (p.asleep) { p.asleep = false; if (p.task && p.task.kind === 'rest') p.task = null; }
-    rep[r].water = consume(s, r, 'water');
-    rep[r].food = consume(s, r, 'food');
-    p.thirst = rep[r].water ? 0 : p.thirst + 1;
-    p.hunger = rep[r].food ? 0 : p.hunger + 1;
-    const hp0 = p.hp;
-    if (p.thirst >= 2) p.hp -= 30;
-    if (p.hunger >= 3) p.hp -= 20;
-    p.hp = Math.max(0, p.hp);
-    if (p.hp <= 0) p.down = true;
-    rep[r].hp = p.hp - hp0;
+    eat.push(r);
   }
+  // 1) 각자 가방 것 먼저
+  const want = {};
+  for (const r of eat) for (const kind of RATION_KINDS) { rep[r][kind] = bagConsume(s, r, kind); if (!rep[r][kind]) (want[kind] = want[kind] || []).push(r); }
+  // 2) 숙직실 비축: 넉넉하면 그냥 먹고, 둘 다 숙직실에 있는데 한 몫뿐이면 고르게 한다
+  const ration = {}, deferred = new Set();
+  for (const kind of RATION_KINDS) {
+    const need = (want[kind] || []).filter((r) => s.players[r].zone === 'dorm');
+    const have = stockCount(s, kind);
+    if (need.length === 2 && have === 1) { ration[kind] = { need, pick: {} }; need.forEach((r) => deferred.add(r)); }
+    else for (const r of need) rep[r][kind] = stockConsume(s, kind);
+  }
+  for (const r of eat) if (!deferred.has(r)) applyNeeds(s, r, rep[r]);
   // 새벽 판정: 억제하지 못한 진행성 감염이 두 번째 악화에 이르렀으면 전환
   for (const r of ROLES) {
     const p = s.players[r];
@@ -2189,7 +2238,7 @@ function morning(s) {
     if (s.base.charger && inDorm) { i.data.charge = 100; made.push('charge'); }
   }
   if (s.base.wallmap) { const [a, b] = ROLES.map((q) => s.players[q]); for (const mk of a.marks) addMark(b, mk); for (const mk of b.marks) addMark(a, mk); made.push('wallmap'); }
-  s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null } };
+  s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null }, ration: Object.keys(ration).length ? { ...ration, need: [...deferred] } : null };
   for (const r of ROLES) s.players[r].mready = false;
   s.phase = 'morning';
   // 오늘 하루 일정과 다음 아침
@@ -2211,9 +2260,15 @@ function diaryInput(cmd, n) {
 function morningCmd(s, r, cmd, now) {
   const mo = s.morning;
   if (cmd.type === 'diary') { mo.diary[r] = diaryInput(cmd, mo.moments.length); return OK; }
+  if (cmd.type === 'ration') {
+    const x = mo.ration && mo.ration[cmd.kind];
+    if (!x || !x.need.includes(r) || !['take', 'give'].includes(cmd.v)) return ERR('notHere');
+    x.pick[r] = cmd.v; return OK;
+  }
   if (cmd.type !== 'startDay') return ERR('morning');
   s.players[r].mready = true;
   if (ROLES.every((q) => s.players[q].mready || s.players[q].dead || s.players[q].boarded)) {
+    resolveRation(s);
     const pk = (q) => (mo.diary[q] && mo.diary[q].pick >= 0 ? mo.moments[mo.diary[q].pick] : null);
     s.diary.push({ day: mo.day - 1, feats: mo.feats || [], picks: { ren: pk('ren'), akechi: pk('akechi') }, lines: { ren: mo.diary.ren ? mo.diary.ren.line : '', akechi: mo.diary.akechi ? mo.diary.akechi.line : '' } });
     s.phase = 'play'; s.lastReal = now; s.paused = false; s.pauseReason = null;
@@ -2349,7 +2404,8 @@ export function viewFor(s, r, sinceLog = 0) {
     v.morning = { day: m.day, mine: m.rep[r], stock: p.zone === 'dorm' ? m.stock : null, ready: p.mready, partnerReady: o.mready,
       made: m.made || [],
       moments: m.moments, myDiary: m.diary[r],
-      thirst: p.thirst, hunger: p.hunger, hp: Math.round(p.hp), inside: p.zone === 'dorm' };
+      thirst: p.thirst, hunger: p.hunger, hp: Math.round(p.hp), inside: p.zone === 'dorm',
+      ration: m.ration ? RATION_KINDS.filter((k) => m.ration[k] && m.ration[k].need.includes(r)).map((k) => ({ kind: k, mine: m.ration[k].pick[r] || null, partnerPicked: !!m.ration[k].pick[o.role] })) : [] };
   }
   if (s.dev) v.devInfo = { dawn: dawnPath(p), keyAt: s.keyAt };
   return v;

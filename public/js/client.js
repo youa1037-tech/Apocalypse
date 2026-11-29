@@ -1181,7 +1181,17 @@ const ui = {
     const mo = v.morning; if (!mo) return;
     const src = (x, what) => x === 'bag' ? `${what}: 가방에서` : x === 'stock' ? `${what}: 숙직실 비축분에서` : `${what}: 없었다`;
     const tabs = this.host.local ? `<div class="ptabs">${['ren', 'akechi'].map((r) => `<button class="tab${r === this.role ? ' on' : ''}" data-role="${r}">${NAMES[r]}${this.host.view(r).morning && this.host.view(r).morning.ready ? ' ✓' : ''}</button>`).join('')}</div>` : '';
-    const lines = [src(mo.mine.water, '물'), src(mo.mine.food, '식량')];
+    const rk = new Set((mo.ration || []).map((x) => x.kind));
+    const lines = [rk.has('water') ? '물: 비축이 한 몫뿐이다' : src(mo.mine.water, '물'), rk.has('food') ? '식량: 비축이 한 몫뿐이다' : src(mo.mine.food, '식량')];
+    // 마지막 한 몫: 내가 먹을까, 넘길까 — 상대가 뭘 골랐는지는 하루가 시작될 때 안다
+    const pn = NAMES[v.partner.role];
+    const ration = (mo.ration || []).map((x) => {
+      const w = x.kind === 'water' ? '물' : '식량', eat = x.kind === 'water' ? '마신다' : '먹는다';
+      const b = (val, label) => `<button class="btn${x.mine === val ? ' inv' : ''}" data-cmd='${esc(JSON.stringify({ type: 'ration', kind: x.kind, v: val }))}'>${label}</button>`;
+      return `<div class="ration"><p style="margin:0 0 6px"><b>마지막 ${w} 한 몫.</b> 둘이 다 원하면 반씩 나누고, 둘 다 양보하면 아무도 손대지 않는다.</p>
+        <div class="row">${b('take', `내가 ${eat}`)}${b('give', `${esc(j(pn, '에게'))} 양보한다`)}</div>
+        <p class="dim" style="margin:4px 0 0">${x.mine ? '골랐다.' : '아직 고르지 않았다(그대로 두면 내가 먹는다).'} ${esc(pn)}: ${x.partnerPicked ? '골랐다' : '고르는 중'}</p></div>`;
+    }).join('');
     const warn = [];
     if (mo.thirst) warn.push(`갈증 ${mo.thirst}일째 — 기력 상한이 줄었다${mo.thirst >= 2 ? ', 몸이 상하기 시작했다' : ''}`);
     if (mo.hunger) warn.push(`허기 ${mo.hunger}일째 — 기력 상한이 줄었다`);
@@ -1195,6 +1205,7 @@ const ui = {
       : `<div class="pg pick"><span class="ptag">${mo.day}일째 아침 06:00</span>
         <div class="sh">아침 점검</div><p class="pt" style="font-size:16px">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</p>
         ${warn.length ? `<p class="pt" style="font-size:14px">${warn.map((l) => `<span>· ${esc(l)}</span>`).join('')}</p>` : ''}
+        ${ration ? `<div class="sh">배급</div>${ration}` : ''}
         <div class="sh">비축</div><p style="margin:0">${stock}</p>${(mo.made || []).length ? `<p class="dim" style="margin:4px 0 0">${mo.made.map((x) => x === 'water' ? '정수 통: 물 1이 생겼다' : x === 'charge' ? '충전기: 무전기가 꽉 찼다' : '벽 지도: 둘의 표시를 합쳤다').join(' · ')}</p>` : ''}
         ${mo.day === 2 ? `<div class="sh">내일 05:00 이송 차량</div>${ledgerHtml(v)}` : ''}
         <div class="sh">오늘</div><p class="dim" style="margin:0">검문 07:00–17:00 (들어올 때 다시 검사) · 해 질 녘 18:00 · 상점가는 검문대 남쪽<br>${mo.day < 3 ? '첫 이송 차량은 내일(3일째) 05:00, 검문대 앞 — 자리는 하나.' : mo.day < 5 ? '마지막 이송 차량은 5일째 05:00, 검문대 앞.' : '마지막 차는 떠났다.'}</p>

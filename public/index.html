@@ -2295,6 +2295,13 @@ body.ingame #sheet .li,body.ingame #sheet .it{clip-path:polygon(8px 0,100% 0,100
 body.danger .hud-scene .alert{top:30px}
 #scenewrap:has(#noiseHud:not([hidden])) .hud-scene .readout{display:none}
 @media (prefers-reduced-motion:reduce){#noiseHud.crit{animation:none}}
+
+/* 아침 점검: 어두운 판 위 본문 글씨가 묻히던 곳 */
+#prologue .pg.pick p:not(.dim):not(.pt){color:#D9DCE0}
+#prologue .pg.pick p:not(.dim):not(.pt) b{color:#F4F5F6}
+#prologue .ration{padding:10px 12px;border:1px solid rgba(244,245,246,.35);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);margin-bottom:6px}
+#prologue .ration .btn.inv{background:#F4F5F6 !important;color:#0B0D10 !important;box-shadow:0 0 0 2px #F4F5F6 !important}
+#prologue .ration .btn:not(.inv){background:transparent !important;color:#C9CCD0 !important;border-color:rgba(244,245,246,.45) !important;box-shadow:none !important}
 </style>
 </head>
 <body>
