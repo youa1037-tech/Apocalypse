@@ -235,6 +235,7 @@ b{font-weight:700}
 .hint .btn{flex:0 1 auto}
 #textbox.danger .goal,#textbox.danger .hint{display:none}
 .gls{gap:4px}
+.cskip{display:block;margin:6px 0 0 auto;background:none;border:0;padding:2px 0;font:inherit;font-size:11.5px;color:inherit;opacity:.6;text-decoration:underline;cursor:pointer}
 .nbook{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
 .nbz{border:2px solid #111111;border-radius:8px;background:#FFFFFF;color:#111111}
 .nbz .nbh{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -2980,6 +2981,7 @@ body.danger .hud-scene .alert{top:30px}
       footHtml = `<span class="tut-mission">▶ 파랗게 깜빡이는 버튼을 눌러 직접 해 보세요!</span>`;
     }
 
+    if (coach.querySelector('[data-act="coachSkip"]')) footHtml += `<button type="button" class="cskip" data-act="coachSkip">이 장 건너뛰기 ▸</button>`;
     const tip = D.tip ? `<div class="tut-tip"><b style="margin-right:6px;color:#CFD1D5">TIP</b>${formatKeys(D.tip)}</div>` : '';
     const stamp = cleared ? '<div class="tut-clear-stamp">✓ CLEAR</div>' : '';
 

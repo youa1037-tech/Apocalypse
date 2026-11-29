@@ -91,6 +91,12 @@ function garble(text, seed, pct = 14) {
 const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
 // ── 상황 팁: 실제 판에서 처음 마주칠 때 한 줄씩(기기마다 한 번) ──
 const TIPS = [
+  { id: 'streak', when: (v) => !!v.zone.streak, text: '같은 자리를 이어 뒤질수록 깊이 있던 것 · 드문 것이 나온다. 소리도 커진다 — 카드의 소음 %를 보고 고른다. 어디서 뭐가 나오는지는 [지도] 아래 조사 수첩에.' },
+  { id: 'box', when: (v) => v.zone.id === 'dorm' && v.isDay, text: '빨간 십자 구호함이 둘의 비축분이다. 아침 06:00마다 한 사람에 물 · 식량을 한 몫씩 쓴다.' },
+  { id: 'stamina', when: (v) => v.me.stamina < 40 && !v.me.dead, text: '기력이 낮다. 오른쪽 위 내 이름 칸에서 상태를 보고, [가방]에서 먹을 것을 쓴다.' },
+  { id: 'sill', when: (v) => v.partner.rel === 'glass' && v.day >= 2, text: '창틀에 물건을 두면 유리 너머 상대가 가져갈 수 있다. [가방] → 물건 → [창틀에 두기].' },
+  { id: 'hold', when: (v) => v.partner.rel === 'same' && v.partner.task && v.partner.task.kind === 'move', text: '상대가 떠나려 할 때 [주변] → 상대 카드 → [붙잡기]로 막을 수 있다. 붙잡힌 쪽은 놓거나 뿌리칠 수 있다.' },
+  { id: 'spec', when: (v) => v.day >= 2 && v.isDay, text: '렌과 아케치는 잘하는 게 다르다. 오른쪽 위 내 이름 칸 → 상태에서 「특기」를 보자.' },
   { id: 'glass', when: (v) => v.partner.rel === 'glass', text: '창 너머로는 말이 안 닿는다. [손짓]·[창틀], [쪽지] 창의 서리 글씨를 쓰자.' },
   { id: 'noise', when: (v) => v.zone.noiseMax && v.zone.noise / v.zone.noiseMax >= 0.4, text: '소음 막대가 가득 차면 무리가 몰려온다. 이어 뒤질지는 막대를 보고 정하자.' },
   { id: 'door', when: (v) => v.zone.door && v.zone.door.scratching, text: '옥상 문 막대가 닳는다. 숙직실에서 계단 문을 누르면 몸으로 버틴다. 판자가 있으면 덧댈 수 있다.' },
@@ -505,7 +511,7 @@ const ui = {
   renderCoach() {
     const h = this.host, st = h.cur, n = STEPS.length;
     const btns = st.last ? '<div class="row"><button class="btn inv" data-act="home">처음 화면으로</button><button class="btn" data-act="restart">다시 연습</button></div>'
-      : st.info ? '<div class="row"><button class="btn inv" data-act="coachNext">다음</button></div>' : '<p class="cdo">▶ 직접 해 보자</p>';
+      : (st.info ? '<div class="row"><button class="btn inv" data-act="coachNext">다음</button></div>' : '<p class="cdo">▶ 직접 해 보자</p>') + (st.ch < CHAPTERS.length - 1 ? '<button class="cskip" data-act="coachSkip">이 장 건너뛰기 ▸</button>' : '');
     const C = CHAPTERS[st.ch || 0] || CHAPTERS[0];
     this.set('coach', `<div class="ch2" data-ch="${esc(C.code)}" data-chname="${esc(C.name)}" data-chsub="${esc(C.sub)}" data-sp="${esc(st.sp || 'info')}" data-wait="${st.wait ? 1 : ''}" data-tip="${esc(st.tip || '')}"><span class="cstep">${h.step + 1}/${n}</span><b>${esc(st.title || '')}</b></div><p>${esc(st.text)}</p>${st.tip ? `<p class="ctip">${esc(st.tip)}</p>` : ''}${btns}`);
     // 장면 이름표는 자주 다시 그려진다 — 매번 표시를 다시 단다
@@ -1104,7 +1110,7 @@ const ui = {
     let el = $('#streakCard');
     const t = v.me.task;
     const k = v.zone.streak;
-    const show = k && !v.me.dead && !v.me.asleep && !v.me.carrying && !(t && t.kind !== 'tug') && !(v.zone.zombie && v.zone.zombie.st !== 'dormant');
+    const show = !this.host.tutorial && k && !v.me.dead && !v.me.asleep && !v.me.carrying && !(t && t.kind !== 'tug') && !(v.zone.zombie && v.zone.zombie.st !== 'dormant');
     if (!show) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement('div'); el.id = 'streakCard'; wrap.appendChild(el); }
     const max = v.zone.noiseMax || 99, now = v.zone.noise, after = now + k.next;
@@ -1692,6 +1698,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'local') { startLocal(); return; }
   if (d.act === 'tutorial') { ui.coachTarget = null; ui.prev = {}; ui.start(new TutorialHost(), 'ren'); return; }
   if (d.act === 'coachNext') { ui.host.next(); ui.prev.coach = null; ui.refresh(); return; }
+  if (d.act === 'coachSkip') { ui.host.skipChapter(); ui.prev.coach = null; ui.close(); ui.refresh(); return; }
   if (d.act === 'create') { createRoom(); return; }
   if (d.act === 'join') { joinRoom($('#codeIn').value); return; }
   if (d.pick) { pickRole(d.pick); return; }
