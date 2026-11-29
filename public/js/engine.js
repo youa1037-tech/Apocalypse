@@ -58,7 +58,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1,
+    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -90,6 +90,10 @@ export const CFG = {
   WEAPON_DAILY: ['pipe', 'bat', 'knife', 'umbrella', 'extinguisher'], // 날마다 상점가·급수소 어딘가에 하나
   SYMPTOM_AFTER: 360, RESTRICT_AFTER: 720,  // 진행성: 물린 뒤 6시간 첫 증상, 다시 12시간 뒤 이동 제한(그다음 새벽에 전환 위기)
   NOISE_SPAWN: 5, MAX_ZOMBIES: 2,
+  DOOR_HP: 100, DOOR_MAX: 160, DOOR_SCRATCH: 7, DOOR_FIX: 40, // 옥상 문 내구도: 긁힐 때마다 -7, 판자 하나로 +40(최대 160)
+  BRACE_COST: 0.6, // 문 버티기 중 분당 기력
+  SEARCH_PUSH: 0.6, // 같은 곳을 이어서 뒤질수록 소음이 이만큼씩 더 붙는다(1회 1배 → 2회 1.6배 → 3회 2.2배…)
+  DEEP_CAP: 3, // 이어 뒤지기로 하루에 구역마다 더 나올 수 있는 물건 수
 };
 
 // ── 지도 ───────────────────────────────────────────────────
@@ -186,6 +190,12 @@ export const PERCEIVE = {
   support:      P({ self: 'self', same: 'see' }),
   note:         P({ self: 'self', same: 'see' }),
   doorScratch:  P({ same: 'hear', door: 'hear' }),
+  doorHeld:     P({ same: 'hear', door: 'hear' }),
+  doorShove:    P({ same: 'see', door: 'hear' }),
+  doorBreak:    P({ same: 'see', door: 'hear', near: 'hear', glass: 'see' }),
+  brace:        P({ self: 'self', same: 'see' }),
+  reinforceStart: P({ self: 'self', same: 'see' }),
+  reinforceDone:  P({ self: 'self', same: 'see' }),
   zEnterDorm:   P({ same: 'see', door: 'hear', near: 'hear' }),
   noiseHint:    P({ same: 'hear', glass: 'hear', near: 'hear' }),
   cold:         P({ self: 'self' }),
@@ -228,7 +238,7 @@ export const PERCEIVE = {
 // 기억에 남는(함께 목격 카드 후보) 사건
 const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'inspectFail', 'signDone', 'pullWin', 'pullLose', 'block', 'zDown', 'push', 'cover',
   'showWound', 'give', 'inject', 'lockDone', 'tugEnd', 'diagShared', 'symptom', 'restrict']);
-const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze']);
+const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
 
 // ── 물건 ───────────────────────────────────────────────────
 export const ITEM_USE = {
@@ -389,7 +399,27 @@ function emit(s, type, who, zone, a = {}) {
   if (MEMORABLE.has(type) && ROLES.every((r) => got[r] === 'self' || got[r] === 'same')) {
     s.shared.push({ t: s.t, type, a: { who, ...a } });
   }
+  overlookLog(s, type, zone, a, got);
   return got;
+}
+
+// ── 옥상 관측: 옥상에 있는 쪽만 바깥 구역의 움직임을 내려다본다 ─────────────
+const OVERLOOK_ZONES = ['eaves', 'checkpoint', 'market', 'pump'];
+const LIT = new Set(['checkpoint', 'pump']); // 밤에도 가로등 아래는 보인다
+const OVERLOOK_TYPES = new Set(['zAppear', 'zFollow', 'zWake', 'crowd']);
+const canSee = (s, z) => isDay(s.t) || LIT.has(z);
+function watchers(s) { return ROLES.filter((r) => { const p = s.players[r]; return p.zone === 'roof' && !p.asleep && !p.dead && !p.boarded; }); }
+function overlookLog(s, type, zone, a, got) {
+  if (!OVERLOOK_TYPES.has(type) || !OVERLOOK_ZONES.includes(zone) || !canSee(s, zone)) return;
+  for (const r of watchers(s)) if (!got[r]) log(s, r, 'see', 'overlook.' + type, { zone, from: a.from || null, ty: a.ty || null });
+}
+function overlookView(s, r) {
+  const p = s.players[r], o = s.players[other(r)];
+  if (p.zone !== 'roof' || p.asleep || p.dead) return null;
+  return OVERLOOK_ZONES.map((z) => {
+    const vis = canSee(s, z), zz = zombieIn(s, z);
+    return { zone: z, vis, zombie: vis && zz ? { ty: zz.ty || 'walker', st: zz.st } : null, heard: !vis && (s.noise[z] || 0) >= 2, noise: vis ? Math.round((s.noise[z] || 0) * 10) / 10 : null, partner: vis && o.zone === z && !o.dead && !o.boarded };
+  });
 }
 
 const WITNESSED = new Set(['replay', 'pipe', 'listen', 'hide', 'unlockDone', 'lockDone', 'diagShared', 'give']);
@@ -769,6 +799,9 @@ function stepNoise(s, d) {
   }
 }
 function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] += n; }
+export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
+const DEEP_LOOT = { market: ['food', 'water', 'bandage', 'battery', 'cloth'], checkpoint: ['food', 'bandage', 'plank'], pump: ['water', 'cloth'], eaves: ['plank', 'cloth'], roof: ['plank'] };
+export const noiseMax = (s) => (isDay(s.t) ? CFG.NOISE_SPAWN : CFG.NOISE_SPAWN_NIGHT);
 
 export const stamCap = (p) => Math.max(20, 100 - 25 * p.hunger - 35 * p.thirst);
 function stepPlayer(s, r, d) {
@@ -825,6 +858,7 @@ function stepPlayer(s, r, d) {
     if (b && b.suppressed && b.penalty) { b.penaltyRest = (b.penaltyRest || 0) + d; if (b.penaltyRest >= 10) b.penalty = false; }
   } else if (p.zone === 'dorm') p.stamina = Math.min(100, p.stamina + 0.3 * d);
   if (t && t.kind === 'watch' && s.t >= CFG.LIGHTS_OUT) p.watchMin += d;
+  if (t && t.kind === 'brace') { p.stamina = Math.max(0, p.stamina - CFG.BRACE_COST * d); if (p.zone !== 'dorm' || s.roofDoor.broken) p.task = null; }
   if (p.stamina > stamCap(p)) p.stamina = stamCap(p);
   // 탈진
   if (p.stamina <= 0 && !p.exhausted) {
@@ -881,7 +915,27 @@ function stepZombie(s, z) {
     if (z.entered >= 3) { z.zone = 'dorm'; z.st = 'idle'; z.entered = 0; emit(s, 'zEnterDorm', null, 'dorm', {}); return; }
   } else if (z.zone === 'roof' && s.roofDoor.locked && occupants(s, 'dorm').length && !here.length) {
     z.scratch = (z.scratch || 0) + CFG.STEP;
-    if (z.scratch >= 4) { z.scratch = 0; emit(s, 'doorScratch', null, 'dorm', {}); }
+    if (z.scratch >= 4) {
+      z.scratch = 0;
+      const d = s.roofDoor;
+      if (d.hp == null) d.hp = CFG.DOOR_HP;
+      const bracers = occupants(s, 'dorm').filter((q) => s.players[q].task && s.players[q].task.kind === 'brace');
+      if (bracers.length >= 2) {
+        // 둘이 함께 밀어붙인다 — 긁던 것이 물러난다
+        emit(s, 'doorShove', null, 'dorm', {});
+        if (!zombieIn(s, 'eaves')) { z.zone = 'eaves'; z.st = 'idle'; } else { z.st = 'stun'; z.until = s.t + 6; }
+        return;
+      }
+      if (bracers.length === 1) { emit(s, 'doorHeld', null, 'dorm', { hp: Math.round(d.hp) }); return; }
+      d.hp = Math.max(0, d.hp - CFG.DOOR_SCRATCH);
+      emit(s, 'doorScratch', null, 'dorm', { hp: Math.round(d.hp) });
+      if (d.hp <= 0) {
+        // 문이 부서졌다 — 걸쇠는 더 이상 걸리지 않는다
+        d.locked = false; d.broken = true;
+        emit(s, 'doorBreak', null, 'dorm', {});
+        feat(s, 'doorBroke', {});
+      }
+    }
   }
   // 웅크린 것: 소리가 나야 깬다
   if (z.st === 'dormant') {
@@ -1054,11 +1108,23 @@ function complete(s, r, t) {
       const z = p.zone;
       p.searches[z] = (p.searches[z] || 0) + 1;
       const found = [];
+      // 이어 뒤지기: 같은 곳을 쉬지 않고 다시 뒤지면 더 깊은 곳까지 손이 닿지만, 소리도 커진다
+      const st = p.searchStreak && p.searchStreak.zone === z && s.t - p.searchStreak.t <= 20 ? p.searchStreak : (p.searchStreak = { zone: z, n: 0, t: s.t });
+      st.n++; st.t = s.t;
       for (const i of itemsAt(s, z)) {
         if (i.found || !i.hidden) continue;
         if (p.searches[z] >= i.hidden[r]) { i.found = true; found.push(i.kind); if (i.hiddenBy && i.hiddenBy !== r) feat(s, 'foundHidden', { who: r, by: i.hiddenBy, item: i.kind, zone: z }); }
       }
-      addNoise(s, z, z === 'market' ? 1 : 0.5);
+      addNoise(s, z, searchNoise(z, st.n));
+      if (ZONES[z].outside && DEEP_LOOT[z] && st.n >= 2) {
+        s.deep = s.deep || {};
+        const key = z + '_' + dayOf(s.t), used = s.deep[key] || 0;
+        if (used < CFG.DEEP_CAP && rng(s) < Math.min(0.22 * (st.n - 1), 0.7)) {
+          const pool = DEEP_LOOT[z], k = pool[Math.floor(rng(s) * pool.length)];
+          addItem(s, k, { zone: z }); s.deep[key] = used + 1; found.push(k);
+          log(s, r, 'self', 'searchDeep.self', { item: k, n: st.n });
+        }
+      }
       log(s, r, 'self', found.length ? 'searchDone.found' : 'searchDone.none', { items: found, zone: z });
       if (r === 'ren' && z === s.keyAt && !p.trace) { p.trace = true; log(s, r, 'self', 'special.ren.' + z, {}); }
       if (r === 'ren' && z === 'roof' && !p.traceRoof) { p.traceRoof = true; log(s, r, 'self', 'special.ren.door', {}); }
@@ -1108,6 +1174,16 @@ function complete(s, r, t) {
     case 'unlock':
       s.roofDoor.locked = false; emit(s, 'unlockDone', r, p.zone, {});
       break;
+    case 'reinforce': {
+      const pl = bagOf(s, r).find((i) => i.kind === 'plank');
+      if (!pl) break;
+      delete s.items[pl.id];
+      const d = s.roofDoor; if (d.hp == null) d.hp = CFG.DOOR_HP;
+      if (d.broken) { d.broken = false; d.hp = CFG.DOOR_FIX; } else d.hp = Math.min(CFG.DOOR_MAX, d.hp + CFG.DOOR_FIX);
+      emit(s, 'reinforceDone', r, p.zone, { hp: Math.round(d.hp) });
+      feat(s, 'reinforce', { who: r, hp: Math.round(d.hp) });
+      break;
+    }
     case 'diagnose': {
       if (!it || it.loc.bag !== r) return;
       delete s.items[it.id];
@@ -1413,6 +1489,7 @@ export function applyCommand(s, r, cmd, now) {
       if (p.zone !== 'dorm' && p.zone !== 'roof') return ERR('notHere');
       if (p.zone === 'roof' && !hasKind(s, r, 'key')) return ERR('needKey');
       if (cmd.type === 'lock' && s.roofDoor.locked) return ERR('already');
+      if (cmd.type === 'lock' && s.roofDoor.broken) return ERR('doorBroken');
       if (cmd.type === 'unlock' && !s.roofDoor.locked) return ERR('already');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type], {}, { interruptible: true });
       if (cmd.type === 'lock') emit(s, 'lockStart', r, p.zone, {});
@@ -1560,6 +1637,26 @@ export function applyCommand(s, r, cmd, now) {
       if (!skipOk(s)) { p.skipVote = false; return ERR('notSafe'); }
       p.skipVote = !p.skipVote;
       if (p.skipVote && o.skipVote) fastForward(s, now);
+      return OK;
+    }
+    case 'brace': {
+      // 옥상 문을 몸으로 막는다. 혼자면 긁혀도 버티고, 둘이면 밀어낸다
+      if (p.zone !== 'dorm') return ERR('notHere');
+      if (!selfMobile(p)) return ERR('immobile');
+      if (s.roofDoor.broken) return ERR('doorBroken');
+      startTask(s, r, 'brace', Infinity);
+      emit(s, 'brace', r, p.zone, {});
+      return OK;
+    }
+    case 'reinforce': {
+      // 판자로 옥상 문을 덧댄다(부서졌으면 고친다)
+      if (p.zone !== 'dorm' && p.zone !== 'roof') return ERR('notHere');
+      if (!hasKind(s, r, 'plank')) return ERR('needPlank');
+      if (zombieIn(s, p.zone)) return ERR('notNow');
+      const d = s.roofDoor; if (d.hp == null) d.hp = CFG.DOOR_HP;
+      if (!d.broken && d.hp >= CFG.DOOR_MAX) return ERR('doorFull');
+      startTask(s, r, 'reinforce', CFG.DUR.reinforce, {}, { interruptible: true });
+      emit(s, 'reinforceStart', r, p.zone, {});
       return OK;
     }
     case 'rest':
@@ -2121,38 +2218,87 @@ function stockCounts(s) {
   for (const i of dormStock(s)) { if (i.kind === 'water') water++; if (i.kind === 'jug') water += i.data.left; if (i.kind === 'food') food++; }
   return { water, food };
 }
-function consume(s, r, kind) {
+// 아침 배급: 가방 것부터 먹고, 숙직실 비축이 둘 몫에 모자라면 누가 먹을지 둘이 고른다
+const RATION_KINDS = ['water', 'food'];
+function stockCount(s, kind) { const c = stockCounts(s); return kind === 'water' ? c.water : c.food; }
+function bagConsume(s, r, kind) {
+  const it = bagOf(s, r).find((x) => x.kind === kind) || (kind === 'water' ? bagOf(s, r).find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
+  if (!it) return null;
+  if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1); else delete s.items[it.id];
+  return 'bag';
+}
+function stockConsume(s, kind) {
+  const it = dormStock(s).find((x) => x.kind === kind) || (kind === 'water' ? dormStock(s).find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
+  if (!it) return null;
+  if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1); else delete s.items[it.id];
+  return 'stock';
+}
+// got: true(먹었다) / false(못 먹었다) / 'half'(나눠 먹었다 — 그날 갈증·허기가 늘지도 풀리지도 않는다)
+function applyNeeds(s, r, rep) {
   const p = s.players[r];
-  const pools = [bagOf(s, r)];
-  if (p.zone === 'dorm') pools.push(dormStock(s));
-  for (const [i, pool] of pools.entries()) {
-    const it = pool.find((x) => x.kind === kind) || (kind === 'water' ? pool.find((x) => x.kind === 'jug' && x.data && x.data.left > 0) : null);
-    if (!it) continue;
-    if (it.kind === 'jug') it.data.left = Math.max(0, it.data.left - 1);
-    else delete s.items[it.id];
-    return i === 0 ? 'bag' : 'stock';
+  const w = rep.water, f = rep.food;
+  p.thirst = w === 'half' ? p.thirst : w ? 0 : p.thirst + 1;
+  p.hunger = f === 'half' ? p.hunger : f ? 0 : p.hunger + 1;
+  const hp0 = p.hp;
+  if (p.thirst >= 2) p.hp -= 30;
+  if (p.hunger >= 3) p.hp -= 20;
+  p.hp = Math.max(0, p.hp);
+  if (p.hp <= 0) p.down = true;
+  rep.hp = p.hp - hp0;
+}
+function resolveRation(s) {
+  const mo = s.morning, ra = mo && mo.ration;
+  if (!ra) return;
+  for (const kind of RATION_KINDS) {
+    const x = ra[kind]; if (!x) continue;
+    const pk = (q) => x.pick[q] || 'take';
+    const takers = x.need.filter((q) => pk(q) === 'take');
+    let out;
+    if (takers.length === 1) {
+      const t = takers[0], g = x.need.find((q) => q !== t);
+      mo.rep[t][kind] = stockConsume(s, kind); mo.rep[g][kind] = null;
+      out = { kind, taker: t, giver: g };
+      s.flags['gave_' + g] = (s.flags['gave_' + g] || 0) + 1;
+    } else if (takers.length === 2) {
+      // 둘 다 먹겠다 — 한 몫을 반씩 나눈다
+      stockConsume(s, kind);
+      for (const q of x.need) mo.rep[q][kind] = 'half';
+      out = { kind, split: true };
+    } else {
+      // 둘 다 양보했다 — 아무도 먹지 않았다. 몫은 그대로 남는다
+      for (const q of x.need) mo.rep[q][kind] = null;
+      out = { kind, bothGave: true };
+      s.flags.bothGave = (s.flags.bothGave || 0) + 1;
+    }
+    feat(s, 'ration', out);
+    for (const q of ROLES) log(s, q, 'self', 'ration.self', { ...out, me: q });
   }
-  return null;
+  for (const q of ra.need) applyNeeds(s, q, mo.rep[q]);
+  mo.ration = null;
 }
 function morning(s) {
   const day = dayOf(s.t);
   const rep = {};
+  const eat = [];
   for (const r of ROLES) {
     const p = s.players[r];
     rep[r] = { water: null, food: null, hp: 0 };
     if (p.dead || p.boarded) continue;
     if (p.asleep) { p.asleep = false; if (p.task && p.task.kind === 'rest') p.task = null; }
-    rep[r].water = consume(s, r, 'water');
-    rep[r].food = consume(s, r, 'food');
-    p.thirst = rep[r].water ? 0 : p.thirst + 1;
-    p.hunger = rep[r].food ? 0 : p.hunger + 1;
-    const hp0 = p.hp;
-    if (p.thirst >= 2) p.hp -= 30;
-    if (p.hunger >= 3) p.hp -= 20;
-    p.hp = Math.max(0, p.hp);
-    if (p.hp <= 0) p.down = true;
-    rep[r].hp = p.hp - hp0;
+    eat.push(r);
   }
+  // 1) 각자 가방 것 먼저
+  const want = {};
+  for (const r of eat) for (const kind of RATION_KINDS) { rep[r][kind] = bagConsume(s, r, kind); if (!rep[r][kind]) (want[kind] = want[kind] || []).push(r); }
+  // 2) 숙직실 비축: 넉넉하면 그냥 먹고, 둘 다 숙직실에 있는데 한 몫뿐이면 고르게 한다
+  const ration = {}, deferred = new Set();
+  for (const kind of RATION_KINDS) {
+    const need = (want[kind] || []).filter((r) => s.players[r].zone === 'dorm');
+    const have = stockCount(s, kind);
+    if (need.length === 2 && have === 1) { ration[kind] = { need, pick: {} }; need.forEach((r) => deferred.add(r)); }
+    else for (const r of need) rep[r][kind] = stockConsume(s, kind);
+  }
+  for (const r of eat) if (!deferred.has(r)) applyNeeds(s, r, rep[r]);
   // 새벽 판정: 억제하지 못한 진행성 감염이 두 번째 악화에 이르렀으면 전환
   for (const r of ROLES) {
     const p = s.players[r];
@@ -2172,7 +2318,7 @@ function morning(s) {
     if (s.base.charger && inDorm) { i.data.charge = 100; made.push('charge'); }
   }
   if (s.base.wallmap) { const [a, b] = ROLES.map((q) => s.players[q]); for (const mk of a.marks) addMark(b, mk); for (const mk of b.marks) addMark(a, mk); made.push('wallmap'); }
-  s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null } };
+  s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null }, ration: Object.keys(ration).length ? { ...ration, need: [...deferred] } : null };
   for (const r of ROLES) s.players[r].mready = false;
   s.phase = 'morning';
   // 오늘 하루 일정과 다음 아침
@@ -2194,9 +2340,15 @@ function diaryInput(cmd, n) {
 function morningCmd(s, r, cmd, now) {
   const mo = s.morning;
   if (cmd.type === 'diary') { mo.diary[r] = diaryInput(cmd, mo.moments.length); return OK; }
+  if (cmd.type === 'ration') {
+    const x = mo.ration && mo.ration[cmd.kind];
+    if (!x || !x.need.includes(r) || !['take', 'give'].includes(cmd.v)) return ERR('notHere');
+    x.pick[r] = cmd.v; return OK;
+  }
   if (cmd.type !== 'startDay') return ERR('morning');
   s.players[r].mready = true;
   if (ROLES.every((q) => s.players[q].mready || s.players[q].dead || s.players[q].boarded)) {
+    resolveRation(s);
     const pk = (q) => (mo.diary[q] && mo.diary[q].pick >= 0 ? mo.moments[mo.diary[q].pick] : null);
     s.diary.push({ day: mo.day - 1, feats: mo.feats || [], picks: { ren: pk('ren'), akechi: pk('akechi') }, lines: { ren: mo.diary.ren ? mo.diary.ren.line : '', akechi: mo.diary.akechi ? mo.diary.akechi.line : '' } });
     s.phase = 'play'; s.lastReal = now; s.paused = false; s.pauseReason = null;
@@ -2247,7 +2399,10 @@ export function viewFor(s, r, sinceLog = 0) {
     sill: ZONES[p.zone].sill && !s.base.boards ? sillItems(s).map((i) => itemView(s, i, r)) : null,
     zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
-    door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked } : null,
+    noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
+    overlook: overlookView(s, r),
+    streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
+    door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked, hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, scratching: !!Object.values(s.zombies).find((z) => z.zone === 'roof') && s.roofDoor.locked } : null,
     gate: p.zone === 'checkpoint' || p.zone === 'dorm' ? { open: s.checkpointOpen } : null,
     glass: ZONES[p.zone].glass || null,
   };
@@ -2330,7 +2485,8 @@ export function viewFor(s, r, sinceLog = 0) {
     v.morning = { day: m.day, mine: m.rep[r], stock: p.zone === 'dorm' ? m.stock : null, ready: p.mready, partnerReady: o.mready,
       made: m.made || [],
       moments: m.moments, myDiary: m.diary[r],
-      thirst: p.thirst, hunger: p.hunger, hp: Math.round(p.hp), inside: p.zone === 'dorm' };
+      thirst: p.thirst, hunger: p.hunger, hp: Math.round(p.hp), inside: p.zone === 'dorm',
+      ration: m.ration ? RATION_KINDS.filter((k) => m.ration[k] && m.ration[k].need.includes(r)).map((k) => ({ kind: k, mine: m.ration[k].pick[r] || null, partnerPicked: !!m.ration[k].pick[o.role] })) : [] };
   }
   if (s.dev) v.devInfo = { dawn: dawnPath(p), keyAt: s.keyAt };
   return v;

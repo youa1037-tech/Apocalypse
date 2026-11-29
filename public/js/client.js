@@ -19,6 +19,7 @@ const DIRS = {
 };
 const WHY = { closed: '셔터가 내려감', notPassed: '검사 필요', locked: '잠겨 있음' };
 const ERRS = {
+  doorBroken: '옥상 문이 부서졌다. 판자로 먼저 고쳐야 한다.', needPlank: '판자가 있어야 한다.', notNow: '지금은 그럴 틈이 없다.', doorFull: '더 덧댈 자리가 없다.',
   zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
@@ -422,6 +423,8 @@ const ui = {
     this.renderPrompt(v);
     this.renderQuick(v);
     this.renderTask(v);
+    this.renderNoise(v);
+    this.renderOverlook(v);
     this.renderInput(v);
     if (this.sheet) this.renderSheet(v);
     $('#prologue').hidden = v.phase !== 'prologue' && v.phase !== 'morning';
@@ -726,7 +729,13 @@ const ui = {
       T('구호함', `${(v.zone.box || []).length}개 들어 있다`, [btn('열기', 'data-sheet="bag"')]);
       if (v.bcast && !m.listened) T('수신기', '방송이 나오고 있다', [cmd('끝까지 듣기', 'listen', ' inv')]);
       else T('수신기', '낮게 지직거린다', []);
-      T('옥상 문', v.zone.door.locked ? '잠겨 있다' : '열려 있다', [cmd(v.zone.door.locked ? '열기' : '잠그기', v.zone.door.locked ? 'unlock' : 'lock'), cmd('두드리기', 'knock')]);
+      { const d = v.zone.door, plank = m.bag.some((i) => i.kind === 'plank');
+        const sub = d.broken ? '부서졌다 · 걸쇠가 걸리지 않는다' : `${d.locked ? '잠겨 있다' : '열려 있다'} · 버틸 힘 ${d.hp}/${d.max}${d.scratching ? ' · 무언가 긁고 있다' : ''}`;
+        const bs = d.broken ? [] : [cmd(d.locked ? '열기' : '잠그기', d.locked ? 'unlock' : 'lock')];
+        if (!d.broken) bs.push(cmd(m.task && m.task.kind === 'brace' ? '버티는 중' : '몸으로 버티기', 'brace', d.scratching ? ' inv' : ''));
+        bs.push(cmd(d.broken ? '판자로 고치기' : '판자 덧대기', 'reinforce', plank ? '' : ' dim'));
+        bs.push(cmd('두드리기', 'knock'));
+        T('옥상 문', sub, bs); }
       T('침대', '', [cmd('쉬기', 'rest'), cmd('망보기', 'watch')]);
     }
     if (zid === 'roof') {
@@ -898,6 +907,42 @@ const ui = {
     if (this.sigOpen && v.channel !== 'none') for (const [k, t] of Object.entries(SIGNAL_TEXT)) out.push(`<button class="qc sig" data-sig="${k}">${esc(t)}</button>`);
     this.set('quick', out.join(''));
   },
+  // 옥상 관측판: 옥상에 있는 쪽만 바깥 네 구역을 내려다본다. 줄을 누르면 그 내용을 상대에게 알린다
+  renderOverlook(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#overlookHud');
+    const ov = v.zone.overlook;
+    if (!ov) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'overlookHud'; wrap.after(el); }
+    const pn = NAMES[v.partner.role];
+    const ZN = { eaves: '처마', checkpoint: '검문대', market: '상점가', pump: '급수소' };
+    const row = (o) => {
+      const st = !o.vis ? (o.heard ? '어둠 · 소리' : '어둠') : o.zombie ? (o.zombie.ty === 'horde' ? '무리' : o.zombie.st === 'dormant' ? '웅크린 것' : '좀비') : '조용';
+      const say = !o.vis ? `${ZN[o.zone]} 쪽은 안 보여.${o.heard ? ' 소리는 나.' : ''}` : o.zombie ? `${ZN[o.zone]}에 ${o.zombie.ty === 'horde' ? '무리가' : '하나'} 있어.` : `${ZN[o.zone]}은 조용해.`;
+      const cls = !o.vis ? 'dark' : o.zombie ? 'hot' : '';
+      return `<button type="button" class="ov ${cls}" data-cmd='${esc(JSON.stringify({ type: 'say', text: say }))}' title="눌러서 알리기"><b>${ZN[o.zone]}</b><span>${st}</span>${o.partner ? `<i>${esc(pn)}</i>` : ''}</button>`;
+    };
+    const html = `<div class="ovh">옥상 관측 · 눌러서 알리기</div><div class="ovr">${ov.map(row).join('')}</div>`;
+    el.hidden = false;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  },
+  // 구역 소음: 장면 위쪽 가운데 칸 게이지. 가득 차면 좀비가 몰려온다
+  renderNoise(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#noiseHud');
+    if (!el) { el = document.createElement('div'); el.id = 'noiseHud'; el.setAttribute('aria-live', 'off'); wrap.appendChild(el); }
+    const max = v.zone.noiseMax;
+    const door = !max && v.zone.door && v.zone.id === 'dorm' ? v.zone.door : null;
+    if ((!max && !door) || v.me.dead) { el.hidden = true; return; }
+    const N = 8;
+    const f = door ? Math.max(0, Math.min(1, door.hp / door.max)) : Math.max(0, Math.min(1, v.zone.noise / max)), on = Math.round(f * N);
+    const lvl = door ? (door.broken || f <= 0.2 ? 'crit' : door.scratching ? 'warn' : '') : f >= 0.85 ? 'crit' : f >= 0.6 ? 'warn' : '';
+    const html = `<span class="nl">${door ? (door.broken ? '문 부서짐' : '옥상 문') : '소음'}</span><span class="ns">${Array.from({ length: N }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    el.hidden = false;
+    if (el.className !== lvl) el.className = lvl;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.title = door ? `옥상 문 버틸 힘 ${door.hp} / ${door.max}` : `소음 ${v.zone.noise} / ${max} — 가득 차면 몰려온다`;
+  },
   renderTask(v) {
     const t = v.me.task;
     let html = '';
@@ -909,6 +954,14 @@ const ui = {
       const bar = t.prog !== null ? `<span class="bar"><i style="width:${t.prog * 100}%"></i></span><span class="sec">${secs(t.left)}초</span>` : '';
       html = `<span class="cap">${esc(name)}${state}</span>${bar}<button class="btn sm" data-cmd="cancel">그만</button>`;
     } else if (v.me.asleep) html = '<span class="cap">잠든 중</span>';
+    else if (v.zone.streak && !v.me.dead && !(v.zone.zombie && v.zone.zombie.st !== 'dormant')) {
+      // 방금 뒤졌다: 한 번 더 욕심낼까, 지금 빠질까
+      const k = v.zone.streak, max = v.zone.noiseMax || 99, after = v.zone.noise + k.next;
+      const risky = after >= max;
+      html = `<span class="cap">${k.n}번째${k.deepLeft > 0 ? ' · 더 깊이' : ''}${risky ? ' · 몰려온다!' : ''}</span>
+        <button class="btn sm${risky ? ' risk' : ''}" data-cmd="search" title="소음 +${k.next}">한 번 더 +${k.next}</button>
+        <button class="btn sm" data-sheet="map">빠지기</button>`;
+    }
     $('#task').hidden = !html;
     this.set('task', html);
   },
@@ -1157,7 +1210,17 @@ const ui = {
     const mo = v.morning; if (!mo) return;
     const src = (x, what) => x === 'bag' ? `${what}: 가방에서` : x === 'stock' ? `${what}: 숙직실 비축분에서` : `${what}: 없었다`;
     const tabs = this.host.local ? `<div class="ptabs">${['ren', 'akechi'].map((r) => `<button class="tab${r === this.role ? ' on' : ''}" data-role="${r}">${NAMES[r]}${this.host.view(r).morning && this.host.view(r).morning.ready ? ' ✓' : ''}</button>`).join('')}</div>` : '';
-    const lines = [src(mo.mine.water, '물'), src(mo.mine.food, '식량')];
+    const rk = new Set((mo.ration || []).map((x) => x.kind));
+    const lines = [rk.has('water') ? '물: 비축이 한 몫뿐이다' : src(mo.mine.water, '물'), rk.has('food') ? '식량: 비축이 한 몫뿐이다' : src(mo.mine.food, '식량')];
+    // 마지막 한 몫: 내가 먹을까, 넘길까 — 상대가 뭘 골랐는지는 하루가 시작될 때 안다
+    const pn = NAMES[v.partner.role];
+    const ration = (mo.ration || []).map((x) => {
+      const w = x.kind === 'water' ? '물' : '식량', eat = x.kind === 'water' ? '마신다' : '먹는다';
+      const b = (val, label) => `<button class="btn${x.mine === val ? ' inv' : ''}" data-cmd='${esc(JSON.stringify({ type: 'ration', kind: x.kind, v: val }))}'>${label}</button>`;
+      return `<div class="ration"><p style="margin:0 0 6px"><b>마지막 ${w} 한 몫.</b> 둘이 다 원하면 반씩 나누고, 둘 다 양보하면 아무도 손대지 않는다.</p>
+        <div class="row">${b('take', `내가 ${eat}`)}${b('give', `${esc(j(pn, '에게'))} 양보한다`)}</div>
+        <p class="dim" style="margin:4px 0 0">${x.mine ? '골랐다.' : '아직 고르지 않았다(그대로 두면 내가 먹는다).'} ${esc(pn)}: ${x.partnerPicked ? '골랐다' : '고르는 중'}</p></div>`;
+    }).join('');
     const warn = [];
     if (mo.thirst) warn.push(`갈증 ${mo.thirst}일째 — 기력 상한이 줄었다${mo.thirst >= 2 ? ', 몸이 상하기 시작했다' : ''}`);
     if (mo.hunger) warn.push(`허기 ${mo.hunger}일째 — 기력 상한이 줄었다`);
@@ -1171,6 +1234,7 @@ const ui = {
       : `<div class="pg pick"><span class="ptag">${mo.day}일째 아침 06:00</span>
         <div class="sh">아침 점검</div><p class="pt" style="font-size:16px">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</p>
         ${warn.length ? `<p class="pt" style="font-size:14px">${warn.map((l) => `<span>· ${esc(l)}</span>`).join('')}</p>` : ''}
+        ${ration ? `<div class="sh">배급</div>${ration}` : ''}
         <div class="sh">비축</div><p style="margin:0">${stock}</p>${(mo.made || []).length ? `<p class="dim" style="margin:4px 0 0">${mo.made.map((x) => x === 'water' ? '정수 통: 물 1이 생겼다' : x === 'charge' ? '충전기: 무전기가 꽉 찼다' : '벽 지도: 둘의 표시를 합쳤다').join(' · ')}</p>` : ''}
         ${mo.day === 2 ? `<div class="sh">내일 05:00 이송 차량</div>${ledgerHtml(v)}` : ''}
         <div class="sh">오늘</div><p class="dim" style="margin:0">검문 07:00–17:00 (들어올 때 다시 검사) · 해 질 녘 18:00 · 상점가는 검문대 남쪽<br>${mo.day < 3 ? '첫 이송 차량은 내일(3일째) 05:00, 검문대 앞 — 자리는 하나.' : mo.day < 5 ? '마지막 이송 차량은 5일째 05:00, 검문대 앞.' : '마지막 차는 떠났다.'}</p>
@@ -1326,7 +1390,7 @@ document.addEventListener('click', (e) => {
   if (b.classList.contains('hs')) {
     const w = $('#scenewrap'); if (w) { w.classList.remove('tapfx'); void w.offsetWidth; w.classList.add('tapfx'); }
     b.classList.remove('pressed'); void b.offsetWidth; b.classList.add('pressed');
-    if (d.hsoff) { toast(d.hs === 'pipe' ? '이미 확인했다.' : '지금은 갈 수 없다.'); return; }
+    if (d.hsoff) { toast(d.hsmsg || (d.hs === 'pipe' ? '이미 확인했다.' : '지금은 갈 수 없다.')); return; }
     if (b.classList.contains('busy')) { toast('하던 일을 먼저 끝내야 한다.'); return; }
     try { localStorage.setItem('saebyeok-hs-seen', '1'); } catch { /* */ }
     document.body.classList.add('hs-seen');

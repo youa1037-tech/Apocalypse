@@ -2282,6 +2282,40 @@ body.ingame #sheet .shead b::after{content:'';display:inline-block;width:40px;he
 body.ingame #sheet #sheetBody{background-image:linear-gradient(90deg,transparent calc(100% - 7px),transparent 0),repeating-linear-gradient(180deg,rgba(11,13,16,.18) 0 1px,transparent 1px 12px);background-size:auto,4px 100%;background-position:0 0,right 3px top 0;background-repeat:no-repeat}
 body.ingame #sheet .li,body.ingame #sheet .it{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 @media (prefers-reduced-motion:reduce){.hud-scene .sweep,.hs.danger::before,.hud-scene .readout i,body.danger .hud-scene .alert{animation:none}}
+
+/* 구역 소음 게이지 */
+#noiseHud{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:6px;padding:3px 8px;background:rgba(11,13,16,.72);border:1px solid rgba(244,245,246,.45);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);pointer-events:none;font:700 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#F4F5F6;letter-spacing:.08em}
+#noiseHud[hidden]{display:none}
+#noiseHud .ns{display:flex;gap:2px}
+#noiseHud .ns i{width:6px;height:9px;background:rgba(244,245,246,.18)}
+#noiseHud .ns i.on{background:#F4F5F6}
+#noiseHud.warn .ns i.on{background:#E6D8B3}
+#noiseHud.crit{border-color:#FB7185;animation:hudBlink .6s steps(2) infinite}
+#noiseHud.crit .ns i.on{background:#FB7185}
+body.danger .hud-scene .alert{top:30px}
+#scenewrap:has(#noiseHud:not([hidden])) .hud-scene .readout{display:none}
+@media (prefers-reduced-motion:reduce){#noiseHud.crit{animation:none}}
+
+/* 아침 점검: 어두운 판 위 본문 글씨가 묻히던 곳 */
+#prologue .pg.pick p:not(.dim):not(.pt){color:#D9DCE0}
+#prologue .pg.pick p:not(.dim):not(.pt) b{color:#F4F5F6}
+#prologue .ration{padding:10px 12px;border:1px solid rgba(244,245,246,.35);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);margin-bottom:6px}
+#prologue .ration .btn.inv{background:#F4F5F6 !important;color:#0B0D10 !important;box-shadow:0 0 0 2px #F4F5F6 !important}
+#prologue .ration .btn:not(.inv){background:transparent !important;color:#C9CCD0 !important;border-color:rgba(244,245,246,.45) !important;box-shadow:none !important}
+
+/* 옥상 관측판: 장면 바로 아래 가로 띠 */
+#overlookHud{margin-top:6px;padding:5px 6px 6px;background:#0B0D10;color:#F4F5F6;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);font:600 11px/1.2 ui-monospace,Menlo,Consolas,monospace}
+#overlookHud[hidden]{display:none}
+#overlookHud .ovh{font-weight:800;letter-spacing:.06em;margin:0 0 4px 4px;opacity:.85}
+#overlookHud .ovr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#overlookHud .ov{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:5px 6px;min-height:44px;background:rgba(244,245,246,.06);border:0;border-top:2px solid rgba(244,245,246,.35);color:inherit;font:inherit;text-align:left;cursor:pointer}
+#overlookHud .ov b{font-weight:800}
+#overlookHud .ov span{opacity:.85;font-weight:500}
+#overlookHud .ov i{font-style:normal;background:#F4F5F6;color:#0B0D10;padding:0 4px;font-size:10px}
+#overlookHud .ov.hot{border-top-color:#FB7185}
+#overlookHud .ov.hot span{color:#FB7185;opacity:1}
+#overlookHud .ov.dark{opacity:.5}
+#overlookHud .ov:active{background:rgba(244,245,246,.18)}
 </style>
 </head>
 <body>

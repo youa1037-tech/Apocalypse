@@ -118,6 +118,7 @@ export const ITEM_TEXT = {
 export const RESULT_TEXT = { clear: '물림 흔적 없음', prog: '진행성', non: '비진행성' };
 
 export const TASK_TEXT = {
+  brace: '옥상 문 버티기', reinforce: '문 덧대기',
   move: '이동', retreat: '후퇴', search: '탐색', pick: '줍기', drop: '내려놓기', give: '건네기', sill: '창틀에 두기',
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
@@ -127,6 +128,9 @@ export const TASK_TEXT = {
 
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
 export const FEAT_TEXT = {
+  doorBroke: () => '옥상 문이 부서졌다.',
+  reinforce: (a) => `${j(NAMES[a.who] || a.who, '이')} 옥상 문을 판자로 덧댔다.`,
+  ration: (a) => { const w = a.kind === 'water' ? '물' : '식량'; return a.split ? `마지막 ${w}을 반씩 나눴다.` : a.bothGave ? `둘 다 마지막 ${w}을 양보했다. 아무도 손대지 않았다.` : `${j(NAMES[a.giver] || a.giver, '이')} ${NAMES[a.taker] || a.taker}에게 마지막 ${w}을 양보했다.`; },
   fill: (a) => `${j(a.who, '이')} 급수소에서 물통을 ${a.left}번 분량 채웠다.`,
   home: (a) => `${j(a.who, '이')} ${a.dest}에서 돌아왔다 — 물 ${a.water} · 식량 ${a.food}${a.other ? ` · 그 밖에 ${a.other}개` : ''}.`,
   carryHome: (a) => `${j(a.who, '와')} ${j(a.to, '이')} 물통을 함께 들고 돌아왔다.`,
@@ -399,6 +403,11 @@ export function endingText(c, me) {
   const tail = [];
   if (f.n2Coffee && !gone) tail.push(k === 'together' ? '커피는 르블랑에서 갚기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '빚진 커피 한 잔이 남았다.' : '커피 한 잔은 아직 빚으로 남아 있다.');
   if (f.apronTied && !gone) tail.push(me === 'ren' ? '허리 뒤의 매듭은 아직 풀지 않았다.' : '그 매듭은 내가 묶은 거였다.');
+  // 아침 배급의 기억
+  const youR = me === 'ren' ? 'akechi' : 'ren';
+  if (f.bothGave) tail.push('둘 다 양보만 하다가 마지막 한 몫을 그대로 남긴 아침이 있었다.');
+  else if (f['gave_' + youR] && !f['gave_' + me]) tail.push(me === 'ren' ? '아침마다 밀려오던 그 한 병을 아직 갚지 못했다.' : '렌이 밀어 준 몫은 계산에 넣지 않기로 했다. 계산하면 질 것 같아서.');
+  else if (f['gave_' + me] && !f['gave_' + youR]) tail.push(me === 'ren' ? '내 몫을 밀어 준 아침이 있었다. 그는 아무 말 없이 받았다.' : '몫을 양보한 건 이쪽이었다. 그걸 생색낼 생각은 없다.');
   // 한쪽이 먼저 떠난 뒤에도 판이 이어졌다
   const you = me === 'ren' ? 'akechi' : 'ren';
   const mine = c.players[me].fate, theirs = c.players[you].fate;
@@ -650,6 +659,19 @@ export const LOG = {
   'search.same': '{who:이} 주변을 뒤진다.',
   'searchDone.found': (a) => `뒤져서 찾았다: ${a.items.map((k) => ITEM_TEXT[k].name).join(', ')}.`,
   'searchDone.none': '더 찾을 만한 건 없어 보인다.',
+  // a.zone은 이미 구역 이름으로 바뀌어 들어온다(a.from은 아이디 그대로)
+  'overlook.zAppear': (a) => `옥상에서 보인다 — ${a.zone}에 무언가 나타났다.`,
+  'overlook.zFollow': (a) => `옥상에서 보인다 — ${a.from && ZONE_TEXT[a.from] ? ZONE_TEXT[a.from].short + '에서 ' : ''}${j(a.zone, '으로')} 무언가 옮겨 간다.`,
+  'overlook.zWake': (a) => `옥상에서 보인다 — ${a.zone}에 웅크려 있던 것이 일어선다.`,
+  'overlook.crowd': (a) => `옥상에서 보인다 — ${a.zone} 쪽 길에 무리가 몰렸다.`,
+  'ration.self': (a) => {
+    const w = a.kind === 'water' ? '물' : '식량', v = a.kind === 'water' ? '마셨다' : '먹었다';
+    if (a.split) return `한 몫을 반씩 나눠 ${v}. 허기도 갈증도 그대로지만, 더 나빠지지는 않았다.`;
+    if (a.bothGave) return `둘 다 양보했다. 마지막 ${w}은 그대로 남았다.`;
+    if (a.me === a.giver) return `마지막 ${w}을 ${NAMES[a.taker]}에게 밀어 주었다.`;
+    return `${j(NAMES[a.giver], '이')} 마지막 ${w}을 밀어 주었다. ${v}.`;
+  },
+  'searchDeep.self': (a) => `더 깊숙이 손을 넣었다. ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 걸려 나온다. 소리가 꽤 났다.`,
   'special.ren.eaves': '(배수관 뒤쪽 벽에 테이프를 뜯어낸 흔적이 남아 있다. 누군가 이 벽을 탔다.)',
   'special.ren.door': '(옥상 철문 걸쇠는 안쪽에서만 걸리는 구조다. 안에서 열어 주기만 하면 검문대를 거치지 않고 들어올 수 있다.)',
 
@@ -706,6 +728,20 @@ export const LOG = {
   'lockStart.same': '{who:이} 옥상 문 걸쇠에 손을 뻗는다.',
   'lockStart.door': '문 안쪽에서 걸쇠가 덜컥거린다.',
   'lockDone.self': '옥상 문을 잠갔다.',
+  'brace.self': '어깨를 옥상 문에 붙였다. 걸쇠가 덜컹거릴 때마다 몸으로 받는다.',
+  'brace.same': '{who:이} 옥상 문에 어깨를 붙이고 버틴다.',
+  'doorHeld.same': '긁는 소리. 문은 버티는 어깨에 막혀 흔들리기만 한다.',
+  'doorHeld.door': '안쪽에서 누군가 문을 받치고 있다.',
+  'doorShove.same': '둘이 한꺼번에 문을 밀어붙였다. 긁던 것이 계단 아래로 굴러떨어지는 소리.',
+  'doorShove.door': '문 안쪽에서 쿵, 하고 밀려 나왔다.',
+  'doorBreak.same': '경첩이 터졌다. 옥상 문이 안쪽으로 꺾여 열린다.',
+  'doorBreak.glass': '창 너머, 숙직실 안쪽 문이 꺾이는 게 보인다.',
+  'doorBreak.door': '옥상 문이 부서지는 소리.',
+  'doorBreak.near': '어딘가에서 문짝 부서지는 소리.',
+  'reinforceStart.self': '판자를 대고 못 대신 철사를 감기 시작했다.',
+  'reinforceStart.same': '{who:이} 옥상 문에 판자를 덧댄다.',
+  'reinforceDone.self': (a) => `옥상 문을 덧댔다. 버틸 힘 ${a.hp}.`,
+  'reinforceDone.same': '{who:이} 판자를 다 덧댔다. 문이 한결 묵직해 보인다.',
   'lockDone.same': '{who:이} 옥상 문을 잠근다.',
   'lockDone.door': '찰칵. 옥상 문이 잠겼다.',
   'unlockDone.self': '옥상 문을 열었다.',
@@ -799,9 +835,9 @@ export const LOG = {
   'ghostStart.self': '숨이 멎었다. 그런데 아직 여기 있다. 손은 아무것도 붙잡지 못한다. 불빛 정도는 흔들 수 있을 것 같다.',
   'ghostSent.self': (a) => ({ flicker: '불빛을 한 번 흔들었다.', static: '잡음 속으로 손을 뻗었다.', knock: '벽을 두 번 두드렸다.' })[a.k] || '',
   'ghostSay.self': (a) => `(닿지 않는 말) 「${a.text}」`,
-  'ghost.flicker': (a) => (a.zone === 'dorm' ? '형광등이 한 번, 길게 깜빡였다.' : a.zone === 'market' ? '깨진 간판 불이 한 번 살아났다 꺼졌다.' : '어디선가 불빛이 한 번 흔들렸다.'),
+  'ghost.flicker': (a) => (a.zone === ZONE_TEXT.dorm.name ? '형광등이 한 번, 길게 깜빡였다.' : a.zone === ZONE_TEXT.market.name ? '깨진 간판 불이 한 번 살아났다 꺼졌다.' : '어디선가 불빛이 한 번 흔들렸다.'),
   'ghost.static': '귓가에 짧은 잡음이 스쳤다. 누가 숨을 들이쉬는 소리 같았다.',
-  'ghost.knock': (a) => (a.zone === 'dorm' ? '벽 너머에서 두 번, 똑똑. 그쪽엔 아무도 없을 텐데.' : '등 뒤에서 두 번, 무언가 두드리는 소리. 돌아봐도 아무도 없다.'),
+  'ghost.knock': (a) => (a.zone === ZONE_TEXT.dorm.name ? '벽 너머에서 두 번, 똑똑. 그쪽엔 아무도 없을 텐데.' : '등 뒤에서 두 번, 무언가 두드리는 소리. 돌아봐도 아무도 없다.'),
   statusOn: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태가 되었다.`,
   statusOff: (a) => `[${STATUS_TEXT[a.st]}] 상태가 풀렸다.`,
   statusSeen: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태로 보인다.`,
@@ -816,7 +852,7 @@ export const LOG = {
   'zEnterDorm.same': '옥상 계단에서 좀비가 내려온다!',
   'zEnterDorm.door': '옥상 쪽에서 무언가 계단을 굴러 내려오는 소리.',
   'zEnterDorm.near': '옥상 쪽에서 무언가 계단을 굴러 내려오는 소리.',
-  'doorScratch.same': '옥상 문 너머에서 긁는 소리.',
+  'doorScratch.same': (a) => (a.hp != null && a.hp <= 35 ? `옥상 문 너머에서 긁는 소리. 경첩이 벌어진다(버틸 힘 ${a.hp}).` : '옥상 문 너머에서 긁는 소리.'),
   'doorScratch.door': '옥상 문 너머에서 긁는 소리.',
   'noiseHint.same': '멀리서 무리가 움직이는 기척.',
   'noiseHint.glass': '창밖 멀리서 무리가 움직이는 기척.',
