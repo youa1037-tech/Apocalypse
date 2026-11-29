@@ -78,6 +78,9 @@ export const CFG = {
   // 맞설 이유: 쓰러뜨리면 주머니(살아 있을 때 하던 일에 따라) + 그 구역은 한동안 새로 나타나지 않는다. 도망치면 떨어뜨릴 수 있다
   POCKET: 0.65, CLEAR_MIN: 240, FLEE_DROP: [0.15, 0.35],
   POCKETS: [['battery', 'light', 'ties'], ['food', 'can', 'choco'], ['choco', 'painkiller', 'coffee'], ['choco', 'cloth', 'hotpack'], ['bandage', 'kit', 'painkiller', 'suppressant'], ['hotpack', 'painkiller', 'blanket'], ['food', 'water', 'can', 'choco'], ['battery', 'water', 'hotpack', 'coffee']],
+  // 밤에 할 일: 수신기 주파수 돌리기(하룻밤 3번) · 손질(천 2 → 붕대, 무기 고치기) · 밤 이야기
+  SCAN_DUR: 8, SCAN_MAX: 3,
+  CRAFT: { bandage: { need: { cloth: 2 }, dur: 6 }, mend: { need: { cloth: 1 }, dur: 8 } },
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -99,7 +102,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, flare: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
+    scan: 8, craft: 6, eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, flare: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -209,6 +212,9 @@ export const PERCEIVE = {
   knock2:       P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
   penTurn:      P({ self: 'self', same: 'see' }),
   coffeeStart:  P({ self: 'self', same: 'see' }),
+  scan:         P({ self: 'self', same: 'see' }),
+  craftDone:    P({ self: 'self', same: 'see' }),
+  talk:         P({ self: 'self', same: 'see' }),
   warm:         P({ self: 'self', same: 'see' }),
   flare:        P({ self: 'self', same: 'see', glass: 'see', near: 'see' }),
   snack:        P({ self: 'self', same: 'see' }),
@@ -617,6 +623,19 @@ function cancelTask(s, r) {
   if (p.task.blockedBy) { const b = s.players[p.task.blockedBy]; b.blocking = null; }
   p.task = null; p.autoGuard = false;
 }
+// ── 밤에 할 일 ──
+const nightKey = (s) => { const h = clockOf(s.t) / 60; return h >= 12 ? dayOf(s.t) : dayOf(s.t) - 1; }; // 그날 밤(저녁~새벽)을 하나로
+const nextMorning = (s) => (clockOf(s.t) / 60 >= 6 ? dayOf(s.t) + 1 : dayOf(s.t));
+const rollRoutes = (s, day) => (s.mode !== 'survival' && day === 2 ? { main: 'calm', alley: 'calm' } : { main: rng(s) < 0.5 ? 'crowd' : 'calm', alley: rng(s) < 0.3 ? 'crowd' : 'calm' });
+const mendable = (s, r) => bagOf(s, r).find((i) => CFG.WEAPONS[i.kind] && i.data && i.data.dur < CFG.WEAPONS[i.kind].dur);
+function craftReady(s, r, id) {
+  const B = CFG.CRAFT[id]; if (!B) return false;
+  const pool = [...bagOf(s, r), ...dormStock(s)];
+  if (id === 'mend' && !mendable(s, r)) return false;
+  if (id === 'mend' && hasKind(s, r, 'tool')) return true;
+  return Object.entries(B.need).every(([k, n]) => pool.filter((i) => i.kind === k).length >= n);
+}
+const TALKS = ['leblanc', 'before', 'tomorrow', 'fear', 'lean'];
 // ── 커피 ──
 const mugsOn = (s) => Object.values(s.items).filter((i) => i.kind === 'mug' && i.loc.table);
 const hotNow = (s, i) => !!(i.data && i.data.full && s.t < i.data.hotUntil);
@@ -1520,6 +1539,29 @@ function complete(s, r, t) {
       p.hp = Math.min(100, p.hp + 30); if (p.hp > 0) p.down = false; p.bleed = false;
       emit(s, 'bandage', r, p.zone, {});
       break;
+    case 'scan': {
+      if (p.zone !== 'dorm') return;
+      s.scans = s.scans || {}; const nk = nightKey(s); s.scans[nk] = (s.scans[nk] || 0) + 1;
+      const md = nextMorning(s), x = rng(s);
+      if (!s.routesNext || s.routesNext.day !== md) {
+        s.routesNext = { day: md, ...rollRoutes(s, md) };
+        log(s, r, 'self', 'scanRoute.self', { main: s.routesNext.main, alley: s.routesNext.alley });
+      } else if (x < 0.45) {
+        const z = pickOne(s, ['market', 'pump', 'pharmacy', 'residential', 'school', 'worksite']);
+        for (let i = 0; i < 2; i++) { const T = DEEP_LOOT[z], k = pickOne(s, T[rng(s) < 0.7 ? 1 : 2]); addItem(s, k, { zone: z }, { hidden: { ren: 1, akechi: 1 }, ...(CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : k === 'jug' ? { data: { left: 0 } } : {}) }); }
+        log(s, r, 'self', 'scanCache.self', { zone: z });
+      } else log(s, r, 'self', 'scanLore.self', { n: Math.floor(rng(s) * 6) });
+      break;
+    }
+    case 'craft': {
+      const id = t.data.id;
+      if (p.zone !== 'dorm' || !craftReady(s, r, id)) { log(s, r, 'self', 'buildFail.self', {}); return; }
+      const pool = [...bagOf(s, r), ...dormStock(s)];
+      if (id === 'bandage') { for (let i = 0; i < 2; i++) { const c = pool.filter((x) => x.kind === 'cloth')[0]; delete s.items[c.id]; pool.splice(pool.indexOf(c), 1); } addItem(s, 'bandage', bagLoad(s, r) + 1 <= CFG.CAP ? { bag: r } : { box: true }); }
+      else { const w = mendable(s, r); if (!hasKind(s, r, 'tool')) { const c = pool.find((x) => x.kind === 'cloth'); delete s.items[c.id]; } w.data.dur = CFG.WEAPONS[w.kind].dur; }
+      emit(s, 'craftDone', r, p.zone, { id });
+      break;
+    }
     case 'coffee': {
       if (p.zone !== 'dorm') return;
       const pool = [...bagOf(s, r), ...dormStock(s)];
@@ -2205,6 +2247,34 @@ export function applyCommand(s, r, cmd, now) {
       if (!p.bite) return ERR('noWound');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type]);
       return OK;
+    // 수신기 주파수 돌리기: 밤, 숙직실. 내일 길 · 남겨진 물자 · 잡음
+    case 'scan': {
+      if (p.zone !== 'dorm') return ERR('notHere');
+      if (isDay(s.t)) return ERR('notNight');
+      s.scans = s.scans || {}; const nk = nightKey(s);
+      if ((s.scans[nk] || 0) >= CFG.SCAN_MAX) return ERR('scanDone');
+      startTask(s, r, 'scan', CFG.SCAN_DUR);
+      emit(s, 'scan', r, p.zone, { start: true });
+      return OK;
+    }
+    case 'craft': {
+      if (p.zone !== 'dorm') return ERR('notHere');
+      if (!craftReady(s, r, cmd.id)) return ERR('noMaterial');
+      startTask(s, r, 'craft', CFG.CRAFT[cmd.id].dur, { id: cmd.id });
+      return OK;
+    }
+    // 밤 이야기: 숙직실에서 둘이 깨어 있을 때 하룻밤 한 번 — 묻는 쪽이 주제를 꺼내고, 대답은 둘의 몫
+    case 'talk': {
+      if (!TALKS.includes(cmd.topic)) return ERR('bad');
+      if (p.zone !== 'dorm' || o.zone !== 'dorm' || o.dead || o.asleep || p.asleep) return ERR('notTogether');
+      s.talked = s.talked || {}; const nk = nightKey(s);
+      if (s.talked[nk]) return ERR('talked');
+      s.talked[nk] = true;
+      s.talk = { topic: cmd.topic, by: r, until: s.t + 20 };
+      s.flags = s.flags || {}; (s.flags.talks = s.flags.talks || []).push({ topic: cmd.topic, by: r, day: dayOf(s.t) });
+      emit(s, 'talk', r, p.zone, { topic: cmd.topic, byRole: r });
+      return OK;
+    }
     // 전기포트: 렌만. 물 1(가방·비축) + 커피 가루 1
     case 'coffee': {
       if (r !== 'ren') return ERR('cantUse');
@@ -2960,7 +3030,8 @@ function morning(s) {
     if (!p.dead && p.bite && p.bite.prog && !p.bite.suppressed && p.bite.stage >= 2) { turn(s, r); return; }
   }
   // 오늘의 길
-  s.routes = day === 2 ? { main: 'calm', alley: 'calm' } : { main: rng(s) < 0.5 ? 'crowd' : 'calm', alley: rng(s) < 0.3 ? 'crowd' : 'calm' };
+  s.routes = s.routesNext && s.routesNext.day === day ? { main: s.routesNext.main, alley: s.routesNext.alley } : rollRoutes(s, day);
+  s.routesNext = null;
   // 날마다 한 줄: 오늘 왜 나가야 하는지
   const paKey = s.mode === 'survival' ? null : day === 2 ? 'paQuiet' : day === 3 ? 'paDay3' : day === CFG.DAYS - 1 ? 'paLastNight' : null;
   if (day === 2) for (const [id, z] of Object.entries(s.zombies)) if (!z.of && (ZONES[z.zone].outside || z.zone === 'roof')) delete s.zombies[id]; // 밤사이 쓸려 나갔다
@@ -3141,6 +3212,10 @@ export function viewFor(s, r, sinceLog = 0) {
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
       coffeeReady: r === 'ren' && p.zone === 'dorm' && [...bagOf(s, r), ...dormStock(s)].some((i) => i.kind === 'coffee'),
       journal: p.journal || [],
+      night: p.zone === 'dorm' && !isDay(s.t) ? { scans: (s.scans || {})[nightKey(s)] || 0, scanMax: CFG.SCAN_MAX, talked: !!(s.talked || {})[nightKey(s)] } : null,
+      talk: s.talk && s.t < s.talk.until && p.zone === 'dorm' ? { topic: s.talk.topic, mine: s.talk.by === r } : null,
+      craft: p.zone === 'dorm' ? Object.keys(CFG.CRAFT).map((id) => ({ id, ok: craftReady(s, r, id) })) : null,
+      routesNext: s.routesNext && s.routesNext.day === nextMorning(s) && ((s.logs[r] || []).some((l) => l.key === 'scanRoute.self' && l.t >= s.t - 720) || false) ? { main: s.routesNext.main, alley: s.routesNext.alley } : null,
       beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
       penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
   };

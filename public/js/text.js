@@ -159,7 +159,7 @@ export const TASK_TEXT = {
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
   note: '쪽지 쓰기', fight: '맞서기', push: '밀어내기', sleeve: '소매 내리기', showWound: '상처 보여 주기',
-  coffee: '커피 내리기', sip: '보온병 마시기',   rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
+  coffee: '커피 내리기', sip: '보온병 마시기', scan: '주파수 돌리기', craft: '손질',   rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
 };
 
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
@@ -186,6 +186,14 @@ export const FEAT_TEXT = {
 // 좀비 출신 — 엔진은 번호만 갖고 있다(CFG.ORIGINS와 개수를 맞출 것)
 export const ORIGINS = ['경비원', '배달원', '회사원', '학생', '간호사', '노인', '편의점 직원', '택시 기사'];
 // 좀비 종류 — 이름 앞에 붙는 말과 주변 카드 설명
+// 밤 이야기: 묻는 쪽(self)의 기록 / 듣는 쪽이 보는 물음
+export const TALK_Q = {
+  leblanc: { self: '“돌아가면… 제일 먼저 뭐 할 거야?” 하고 묻는다.', ask: { ren: '“돌아가면 제일 먼저 뭐 할 거야?”', akechi: '“돌아가면 가게부터 열 거야?”' } },
+  before: { self: '봉쇄 전 이야기를 꺼낸다.', ask: { ren: '“봉쇄 전날, 뭐 하고 있었어?”', akechi: '“그날 밤, 왜 하필 이 대피소였어?”' } },
+  tomorrow: { self: '내일 얘기를 꺼낸다.', ask: { ren: '“내일은 어디부터 갈까?”', akechi: '“내일 계획. 네 생각부터 들어 볼까.”' } },
+  fear: { self: '조금 망설이다 묻는다.', ask: { ren: '“…무서운 거 있어?”', akechi: '“물리면 어떻게 할지, 정해 뒀어?”' } },
+  lean: { self: '말없이 어깨를 기댄다.', ask: { ren: '(말없이 어깨를 기댄다.)', akechi: '(말없이 어깨를 기댄다.)' } },
+};
 export const ZTYPE_TEXT = {
   walker: { pre: '', desc: '서성이다 사람을 보면 다가온다.' },
   sleeper: { pre: '웅크린 ', desc: '구석에 웅크려 있다. 시끄럽게 굴면 깬다. 깨우지 않고 맞서면 거의 이긴다.' },
@@ -504,6 +512,7 @@ export function storyLines(f) {
     const fs = b.mugs.map(fate);
     out.push(fs[0] === fs[1] ? fs[0].replace('한 잔은', '두 잔 다') : fs.join(' '));
   }
+  for (const t of f.talks || []) if (TALK_Q[t.topic]) out.push(t.topic === 'lean' ? `${t.day}일 밤, ${j(N(t.by), '이')} 말없이 어깨를 기댔다.` : `${t.day}일 밤, ${j(N(t.by), '이')} 물었다. ${TALK_Q[t.topic].ask[t.by] || ''}`);
   for (const w of f.beaconWaits || []) out.push(`${w.day}일 밤, ${j(N(w.who), '이')} 검문대로 돌아왔을 때 비상등은 ${w.mins}분째 켜져 있었다. ${j(N(w.by), '이')} 켠 불이었다.`);
   if (f.knockPact) {
     out.push(`${f.knockPact.day}일, ${j(N(f.knockPact.writer), '이')} 창 서리에 썼다 — 「${f.knockPact.text}」. 유리 너머에서 ${j(N(f.knockPact.knocker), '이')} 두 번 두드렸다.`);
@@ -787,6 +796,15 @@ export const LOG = {
     const made = (a.made || []).includes('water') ? ' 정수 통에 물이 한 몫 고였다.' : '';
     return `${a.day}일째 아침 06:00. ${bits.join(', ')}.${st}${made}`;
   },
+  'scan.self': '수신기 다이얼을 천천히 돌린다. 잡음 사이로 뭔가 걸리기를.',
+  'scan.same': '{who:이} 수신기 다이얼을 천천히 돌린다.',
+  'scanRoute.self': (a) => `「…내일 아침 큰길은 ${a.main === 'crowd' ? '무리가 지난다' : '비교적 조용하다'}, 뒷골목은 ${a.alley === 'crowd' ? '막혔다' : '지날 만하다'}…」 순찰대 교신이다. 내일 길을 미리 알았다.`,
+  'scanCache.self': (a) => `낯선 목소리가 끊겼다 이어진다. 「…${a.zone}에 두고 온 게 있어… 가져갈 사람 있으면…」 그쪽 어딘가에 물자가 남아 있다.`,
+  'scanLore.self': (a) => ['잡음. 한참 돌려도 노래 한 소절뿐이다.', '「…여기는 세타가야 3구역. 아직 여섯 명.」 그리고 끊긴다.', '누군가 숫자만 반복해 읽는다. 뜻은 모르겠다.', '아이 목소리가 「엄마」를 부른다. 다이얼을 돌린다.', '「…검문소는 믿지 마. 재검사는…」 거기서 잡음.', '오래된 라디오 드라마가 흘러나온다. 이 와중에.'][a.n % 6],
+  'craftDone.self': (a) => (a.id === 'bandage' ? '천을 길게 찢어 접고 감는다. 붕대가 하나 생겼다.' : '날을 닦고 손잡이에 천을 감아 조인다. 다시 쓸 만하다.'),
+  'craftDone.same': (a) => `${j(a.who, '이')} ${a.id === 'bandage' ? '천을 찢어 붕대를 만든다' : '무기를 손질한다'}.`,
+  'talk.self': (a) => (a.topic === 'lean' ? '말없이 어깨를 기댄다.' : TALK_Q[a.topic] ? `${TALK_Q[a.topic].self} ${TALK_Q[a.topic].ask[a.byRole] || ''}` : ''),
+  'talk.same': (a) => (a.topic === 'lean' ? `${j(a.who, '이')} 말없이 어깨를 기댄다.` : TALK_Q[a.topic] ? `${a.who}: ${TALK_Q[a.topic].ask[a.byRole] || TALK_Q[a.topic].ask.ren}` : ''),
   'zLoot.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니를 뒤진다 — ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 나왔다.`,
   'zLootNone.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니는 비어 있다.`,
   'zoneCleared.self': (a) => `${a.zone} 근처가 조용해졌다. 한동안은 새로 나타나지 않을 것이다.`,

@@ -31,6 +31,7 @@ const ERRS = {
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
   penWaiting: '펜을 내밀었다. 상대가 고를 때까지 기다린다.', notOffered: '내민 펜이 없다.',
   noCoffee: '커피 가루가 없다.', noWater: '물이 없다.', noThermos: '빈 보온병이 없다.', empty: '비어 있다.',
+  notNight: '밤에만 할 수 있다.', scanDone: '오늘 밤은 더 잡히는 게 없다.', noMaterial: '재료가 모자란다.', notTogether: '둘이 숙직실에 깨어 있어야 한다.', talked: '오늘 밤 이야기는 이미 했다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
   tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
@@ -94,6 +95,7 @@ function garble(text, seed, pct = 14) {
 const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
 // ── 상황 팁: 실제 판에서 처음 마주칠 때 한 줄씩(기기마다 한 번) ──
 const TIPS = [
+  { id: 'nightActs', when: (v) => !!v.me.night, text: '밤의 숙직실: [주변]에서 수신기 주파수를 돌려 내일 길과 남겨진 물자를 찾고, 천으로 붕대를 만들고, 둘이 깨어 있으면 「밤 이야기」를 꺼낼 수 있다.' },
   { id: 'fight', when: (v) => !!(v.zone.zombie && v.zone.zombie.st !== 'dormant' && !v.zone.zombie.of), text: '맞서서 쓰러뜨리면 주머니에서 물건이 나오고, 그 구역은 몇 시간 조용해진다. 허둥지둥 도망치면 가방에서 물건을 떨어뜨릴 수 있다. 웅크린 것은 깨우기 전에 치면 쉽다.' },
   { id: 'streak', when: (v) => !!v.zone.streak, text: '같은 자리를 이어 뒤질수록 깊이 있던 것 · 드문 것이 나온다. 소리도 커진다 — 카드의 소음 %를 보고 고른다. 어디서 뭐가 나오는지는 [지도] 아래 조사 수첩에.' },
   { id: 'box', when: (v) => v.zone.id === 'dorm' && v.isDay, text: '빨간 십자 구호함이 둘의 비축분이다. 아침 06:00마다 한 사람에 물 · 식량을 한 몫씩 쓴다.' },
@@ -254,6 +256,13 @@ const CHIPS = {
   morning: { ren: ['(아침이다. 아직 둘이다.)', '좋은 아침.', '오늘은 어디부터?', '잘 잤어?'], akechi: ['(또 하루.)', '…아침이네.', '오늘 계획부터 정하자.', '잠은 좀 잤어?'] },
   glass: { ren: ['(유리 너머로는 말이 안 닿는다. 손짓으로.)'], akechi: ['(유리 너머로는 말이 안 닿는다. 손짓으로.)'] },
   idle: { ren: ['', '응.', '알았어.', '…고마워.'], akechi: ['', '그래.', '알았어.', '…뭐.'] },
+  // 밤 이야기 — 대답하는 쪽
+  t_leblanc: { ren: ['(돌아가면… 무엇부터.)', '커피 한 잔. 네 거.', '셔터부터 올릴 거야.', '…잘 모르겠어.'], akechi: ['(돌아가면, 이라.)', '제대로 된 커피.', '잠. 열두 시간쯤.', '그걸 왜 나한테 물어.'] },
+  t_before: { ren: ['(그날 밤.)', '가게 문 닫고 있었어.', '너한테 연락하려던 참이었어.', '…기억 안 나.'], akechi: ['(왜 여기였냐고.)', '일. 늘 그렇듯.', '우연이야. 아마도.', '…네가 여기 있을 것 같았어.'] },
+  t_tomorrow: { ren: ['(내일.)', '주택가부터.', '공사장에서 판자.', '네가 정해.'], akechi: ['(내일이 있다는 전제로.)', '약국. 시약이 모자라.', '오전엔 중학교, 오후엔 쉬어.', '네가 정해. 따라가 줄 테니.'] },
+  t_fear: { ren: ['(무서운 것.)', '너 잃는 거.', '아무것도.', '…지금은 말 못 해.'], akechi: ['(정해 뒀냐고.)', '정해 뒀어. 묻지 마.', '네가 먼저 말하면.', '…없다고 하면 믿을 거야?'] },
+  t_lean: { ren: ['(어깨가 따뜻하다.)', '…', '추워?', '자도 돼.'], akechi: ['(무겁다. 그래도.)', '…', '무거워.', '조금만 이러고 있어.'] },
+  t_ask: { ren: ['(대답을 기다린다.)', '그래.', '…그렇구나.', '나도.'], akechi: ['(대답을 기다린다.)', '흐응.', '…그래.', '나도 그래.'] },
 };
 function chipCtx(v, ui) {
   const m = v.me, p = v.partner, ch = v.channel;
@@ -263,6 +272,7 @@ function chipCtx(v, ui) {
   if (ch === 'none') return null;
   const z = v.zone.zombie;
   if (together && z && z.st !== 'dormant' && !z.tame) return 'zombie';
+  if (together && m.talk) return m.talk.mine && m.talk.topic !== 'lean' ? 't_ask' : 't_' + m.talk.topic;
   if (v.busAt != null && (v.busHere || (v.busAt - v.t >= 0 && v.busAt - v.t < 40))) return v.busSeats === 1 ? 'bus1' : 'bus';
   if (together && m.bite) return 'myBite';
   if (together && ui.arrive && Date.now() - ui.arrive.at < 90000) return ui.arrive.who === 'partner' ? 'arrive' : 'back';
@@ -861,6 +871,12 @@ const ui = {
     }
     if (v.stranger) out.push(card('창밖의 낯선 사람', '', '', [btn('창틀에 두기', 'data-sheet="bag"')], ' zom'));
     if (v.sos) out.push(card('수신기의 구조 요청', '', '', [cmd('응답하기', 'answerSos', ' inv')], ' zom'));
+    if (zid === 'dorm' && v.me.night) {
+      const nt = v.me.night, pt = v.partner, canTalk = pt.rel === 'same' && pt.zone === 'dorm' && !pt.dead && !pt.asleep && !v.me.asleep && !nt.talked;
+      T('수신기 · 밤', nt.scans < nt.scanMax ? `주파수 돌리기 ${nt.scans}/${nt.scanMax} — 내일 길 · 남겨진 물자 · 잡음` : '오늘 밤은 더 잡히는 게 없다', nt.scans < nt.scanMax ? [cmd('주파수 돌리기', 'scan')] : []);
+      if (canTalk) { const TN = { leblanc: '돌아가면', before: '봉쇄 전', tomorrow: '내일', fear: '무서운 것', lean: '말없이 기대기' }; T('밤 이야기', '하룻밤 한 번 — 꺼내는 건 나, 대답은 둘의 몫', Object.entries(TN).map(([k, l]) => cmd(l, { type: 'talk', topic: k }))); }
+    }
+    if (zid === 'dorm' && v.me.craft && v.me.craft.some((c) => c.ok)) T('손질', '천 2 → 붕대 · 천 1(또는 공구 가방)로 무기 고치기', v.me.craft.filter((c) => c.ok).map((c) => cmd(c.id === 'bandage' ? '붕대 만들기' : '무기 손질', { type: 'craft', id: c.id })));
     if (zid === 'dorm' && v.role === 'ren') T('전기포트', v.me.coffeeReady ? '물 1 · 커피 가루 1 → 두 잔' : '커피 가루가 없다', [cmd('커피를 내린다', 'coffee')]);
     if (zid === 'dorm' && v.zone.table && v.zone.table.length) {
       const tb = v.zone.table, full = tb.filter((x) => x.full), hot = tb.filter((x) => x.hot).length;
@@ -1336,6 +1352,8 @@ const ui = {
       if (!m.sleeveDown) P(2), row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
     }
     if (z === 'eaves' || z === 'dorm') { P(2); row({ type: 'knock' }, '창 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'dorm' && m.night && m.night.scans < m.night.scanMax) P(1), row({ type: 'scan' }, '수신기 주파수 돌리기', `내일 길 · 남겨진 물자 · ${m.night.scans}/${m.night.scanMax}`);
+    if (z === 'dorm' && m.craft) for (const c of m.craft) if (c.ok) P(2), row({ type: 'craft', id: c.id }, c.id === 'bandage' ? '천으로 붕대 만들기' : '무기 손질', c.id === 'bandage' ? '천 2' : '천 1 또는 공구 가방');
     if (z === 'dorm' && v.role === 'ren' && m.coffeeReady) P(2), row({ type: 'coffee' }, '커피를 내린다', '전기포트 · 물 1 · 커피 가루 1 · 두 잔');
     if ((z === 'roof' || z === 'dorm') && (night || (v.me.beacon && v.me.beacon.on))) { const on = !!(v.me.beacon && v.me.beacon.on); P(night && partnerOut && !on ? 1 : 2); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
     if (z === 'roof' || z === 'dorm') { P(2); row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
@@ -1453,7 +1471,8 @@ const ui = {
     const tags = ['water', 'supply', 'crowd', 'danger', 'wait'];
     const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pharmacy', 'pump', 'residential', 'school', 'worksite'];
     const markZone = this.markZone || me.zone;
-    const info = [[NAMES[p.role], where], ['큰길', rs('main')], ['뒷골목', rs('alley')], ['옥상 문', v.zone.door ? (v.zone.door.locked ? '잠김' : '열림') : '여기선 모름'], ['검문', v.checkpointOpen ? '열림' : '닫힘']];
+    const rn = me.routesNext, nx = (x) => (x === 'crowd' ? '무리' : '조용');
+    const info = [[NAMES[p.role], where], ['큰길', rs('main')], ['뒷골목', rs('alley')], ...(rn ? [['내일 길', `큰길 ${nx(rn.main)} · 뒷골목 ${nx(rn.alley)}`]] : []), ['옥상 문', v.zone.door ? (v.zone.door.locked ? '잠김' : '열림') : '여기선 모름'], ['검문', v.checkpointOpen ? '열림' : '닫힘']];
     // 조사 수첩: 구역마다 이어 뒤지면 나오는 것 — 흔함 · 드묾 · ★귀함
     const NOTE_EXTRA = { residential: '집 안은 좁다 — 좀비와 마주치기 쉽다', school: '급식실 · 보건실 · 체육관', worksite: '판자 · 끈 · 공구 · 조명탄', pump: '펌프에서 물통 채우기', pharmacy: '조제대: 억제제 · 진단 키트 · 진통제 · 붕대', dorm: '구호함 · 거점 정비 · 전기포트', checkpoint: '검사 · 이송 서명' };
     const nb = ['market', 'pharmacy', 'residential', 'pump', 'school', 'checkpoint', 'worksite', 'eaves', 'roof'].map((z) => {
