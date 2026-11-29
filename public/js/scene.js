@@ -317,7 +317,52 @@ function bgPump(g) {
   R(g, 98, 104, 12, 1, C.snow);
 }
 
-const BG = { eaves: bgEaves, checkpoint: bgCheckpoint, dorm: bgDorm, roof: bgRoof, market: bgMarket, pump: bgPump };
+// 7. 약국 (pharmacy) — 셔터 틈으로 들어온 안쪽. 털린 진열장, 안쪽 조제대
+function bgPharmacy(g, ts) {
+  R(g, 0, 0, W, H, C.wallDark);
+  // 천장 형광등(하나는 죽었다, 하나는 깜빡인다)
+  R(g, 0, 0, W, 6, C.roof);
+  R(g, 30, 6, 40, 2, C.metal);
+  const fl = Math.floor(ts / 260) % 7 === 0 ? 0.15 : 0.55;
+  R(g, 118, 6, 40, 2, `rgba(234,235,236,${fl})`);
+  R(g, 112, 8, 52, 40, `rgba(234,235,236,${fl * 0.08})`);
+  // 왼쪽: 반쯤 올라간 셔터 너머 눈빛
+  R(g, 4, 20, 40, 76, C.black);
+  R(g, 4, 20, 40, 52, C.metal);
+  for (let y = 22; y < 72; y += 3) R(g, 5, y, 38, 1, C.wallDark);
+  R(g, 4, 72, 40, 24, '#2B2C2E');
+  R(g, 4, 90, 40, 6, C.snow);
+  R(g, 4, 72, 40, 1, C.snowShade);
+  // 진열장 2개 (빈 칸이 많다)
+  const r = rand(113);
+  for (const sx of [52, 82]) {
+    R(g, sx, 18, 26, 78, C.wall);
+    R(g, sx, 18, 26, 1, C.wallHi);
+    for (let k = 0; k < 5; k++) {
+      const y = 26 + k * 14;
+      R(g, sx + 1, y + 9, 24, 2, C.wallHi);
+      for (let b = 0; b < 6; b++) if (r() < 0.35) { const h = 4 + ((r() * 4) | 0); R(g, sx + 2 + b * 4, y + 9 - h, 3, h, r() < 0.5 ? C.ice : C.metalHi); }
+    }
+  }
+  // 조제대: 카운터 + 십자 간판
+  R(g, 116, 14, 30, 22, C.roof);
+  R(g, 128, 17, 6, 16, C.ice); R(g, 123, 22, 16, 6, C.ice);
+  R(g, 112, 60, 76, 36, C.wall);
+  R(g, 112, 60, 76, 3, C.wallHi);
+  R(g, 112, 63, 76, 1, C.black);
+  for (let x = 118; x < 184; x += 12) R(g, x, 68, 8, 24, C.wallDark);
+  // 카운터 위: 막자사발·약병·저울
+  R(g, 122, 53, 10, 7, C.metalHi); R(g, 123, 54, 8, 2, C.wallDark);
+  R(g, 140, 50, 4, 10, C.ice); R(g, 141, 48, 2, 2, C.metal);
+  R(g, 148, 52, 4, 8, C.metalHi);
+  R(g, 160, 56, 18, 4, C.metal); R(g, 168, 46, 2, 10, C.metal); R(g, 162, 46, 14, 1, C.metalHi);
+  // 바닥: 흩어진 알약
+  R(g, 0, 96, W, 24, '#202123');
+  R(g, 0, 96, W, 1, C.wallHi);
+  for (let i = 0; i < 26; i++) R(g, 46 + r() * 140, 99 + r() * 18, 2, 1, r() < 0.5 ? C.snow : C.ice);
+}
+
+const BG = { eaves: bgEaves, checkpoint: bgCheckpoint, dorm: bgDorm, roof: bgRoof, market: bgMarket, pump: bgPump, pharmacy: bgPharmacy };
 
 export function background(zone, now = 0) {
   if (!cache[zone]) cache[zone] = makeCtx();

@@ -43,6 +43,14 @@ export const CFG = {
     beds:     { need: { blanket: 2 }, dur: 3 },
     wallmap:  { need: { note: 3 }, dur: 3 },
   },
+  BREW: {                  // 약국 조제대: 재료(가방 + 약국 바닥) → 약, 걸리는 시간(게임 분)
+    suppressant: { need: { reagent: 2, syringe: 1 }, dur: 8 },
+    kit:         { need: { reagent: 1, syringe: 1 }, dur: 5 },
+    painkiller:  { need: { reagent: 1, alcohol: 1 }, dur: 4 },
+    bandage:     { need: { cloth: 1, alcohol: 1 }, dur: 3 },
+  },
+  PAINKILLER: 30,          // 진통제: 기력 회복량
+  LAST_DUR: 1.5,           // 전환 전 마지막 선택에 걸리는 시간(게임 분) — 그 사이 곁에 있으면 붙잡을 수 있다
   STEP: 0.1,               // 내부 계산 단위(게임 분)
   START_HOUR: 22,          // 22:00 시작
   NIGHT_END: 240,          // 02:00 첫날 밤 종료
@@ -59,7 +67,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3,
+    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -101,7 +109,8 @@ export const CFG = {
 export const ZONES = {
   eaves:      { outside: true,  exits: ['checkpoint', 'roof'], glass: 'dorm', sill: true },
   checkpoint: { outside: true,  exits: ['eaves', 'dorm', 'market', 'pump'] },
-  market:     { outside: true,  exits: ['checkpoint'] },
+  market:     { outside: true,  exits: ['checkpoint', 'pharmacy'] },
+  pharmacy:   { outside: true,  exits: ['market'] },
   pump:       { outside: true,  exits: ['checkpoint'] },
   dorm:       { outside: false, exits: ['checkpoint', 'roof'], glass: 'eaves', sill: true, box: true, receiver: true },
   roof:       { outside: true,  exits: ['eaves', 'dorm'] },
@@ -121,7 +130,7 @@ const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t);
 const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0 };
 const FAR = new Set(['checkpoint-market', 'checkpoint-pump']);
 export const isFar = (a, b) => FAR.has([a, b].sort().join('-'));
-const HELPABLE = new Set(['search', 'fill', 'fixRadio', 'build']);
+const HELPABLE = new Set(['search', 'fill', 'fixRadio', 'build', 'brew']);
 const TAKEOVER = new Set(['search', 'fill', 'fixRadio', 'watch', 'build']);
 const sizeOf = (i) => (SIZE[i.kind] ?? 1);
 
@@ -241,6 +250,10 @@ export const PERCEIVE = {
   zUntie:       P({ self: 'self', same: 'see' }),
   zUntieSelf:   P({ self: 'self', same: 'see', glass: 'see' }),
   zBite:        P({ self: 'self', same: 'see' }),
+  brewStart:    P({ self: 'self', same: 'see' }),
+  brewDone:     P({ self: 'self', same: 'see' }),
+  medicate:     P({ self: 'self', same: 'see' }),
+  lastStart:    P({ self: 'self', same: 'see', glass: 'see' }),
 };
 // 기억에 남는(함께 목격 카드 후보) 사건
 const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'inspectFail', 'signDone', 'pullWin', 'pullLose', 'block', 'zDown', 'push', 'cover',
@@ -250,7 +263,7 @@ const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail',
 // ── 물건 ───────────────────────────────────────────────────
 export const ITEM_USE = {
   kit: 'diagnose', suppressant: 'inject', bandage: 'bandage', food: 'eat', water: 'drink', jug: 'drink',
-  radio_broken: 'fixRadio', battery: 'fixRadio',
+  radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate',
 };
 
 // ── 난수 (상태 안에 저장) ─────────────────────────────────────
@@ -269,7 +282,7 @@ export function createGame(seed, now, opts = {}) {
     v: 1, seed, rng: seed | 0, t: 0, lastReal: now, speed: 1,
     phase: opts.phase || 'prologue', paused: false, pauseReason: null,
     biteMode: 'random', dev: !!opts.dev,
-    players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0 },
+    players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0, pharmacy: 0 },
     roofDoor: { locked: true }, checkpointOpen: true, regOpen: false, bcast: false,
     routes: { main: 'calm', alley: 'calm' }, morning: null, busHere: false, end: null,
     diary: [], lastDiaryT: 0, endDiary: { ren: null, akechi: null }, archive: opts.archive || [], feats: [],
@@ -313,6 +326,10 @@ export function createGame(seed, now, opts = {}) {
   addItem(s, 'pipe', { zone: 'roof' }, { hidden: { ren: 2, akechi: 2 }, data: { dur: CFG.WEAPONS.pipe.dur } });
   addItem(s, 'extinguisher', { zone: 'checkpoint' }, { hidden: { ren: 2, akechi: 1 }, data: { dur: CFG.WEAPONS.extinguisher.dur } });
   addItem(s, 'water', { zone: pickOne(s, ['checkpoint', 'roof']) }, { hidden: { ren: 1, akechi: 1 } });
+  // 약국: 털린 진열장 안쪽, 조제실 서랍
+  for (const [k, need] of [['reagent', 1], ['alcohol', 1], ['syringe', 2], ['reagent', 2], ['cloth', 2], ['reagent', 3], ['syringe', 3], ['painkiller', 4]]) {
+    addItem(s, k, { zone: 'pharmacy' }, { hidden: { ren: need, akechi: need } });
+  }
   s.keyAt = keyAt;
   // 일정
   const at = (t, kind, data = {}) => s.sched.push({ t, kind, data, done: false });
@@ -447,6 +464,12 @@ const zombieIn = (s, z) => Object.values(s.zombies).find((zb) => zb.zone === z);
 // 입마개를 쓰고 손목이 묶인 몸: 달려들지 않고 묶은 사람을 따라다닌다
 const tame = (z) => !!(z && z.of && z.muzzled && z.tiedTo);
 const bodyOf = (s, r) => Object.values(s.zombies).find((x) => x.of === r) || null;
+// 조제대 재료: 가방 + (약국이면) 약국 바닥에 드러난 것
+export function brewPool(s, r) {
+  const p = s.players[r];
+  return [...bagOf(s, r), ...(p.zone === 'pharmacy' ? itemsAt(s, 'pharmacy').filter((i) => i.found) : [])];
+}
+const brewReady = (s, r, id) => { const B = CFG.BREW[id]; if (!B) return false; const pool = brewPool(s, r); return Object.entries(B.need).every(([k, n]) => pool.filter((i) => i.kind === k).length >= n); };
 const muzzleItem = (s, r) => bagOf(s, r).find((i) => i.kind === 'muzzle') || bagOf(s, r).find((i) => i.kind === 'cloth') || null;
 
 const occupants = (s, z) => ROLES.filter((r) => s.players[r].zone === z && !s.players[r].dead && !s.players[r].boarded);
@@ -805,7 +828,7 @@ export function spawnZombie(s, zone, opts = {}) {
   const zo = Math.floor(rng(s) * CFG.ORIGINS);
   let ty = opts.of ? 'walker' : opts.ty;
   if (!ty) {
-    const x = rng(s), far = zone === 'market' || zone === 'pump';
+    const x = rng(s), far = zone === 'market' || zone === 'pump' || zone === 'pharmacy';
     ty = far && isDay(s.t) ? (x < 0.4 ? 'sleeper' : 'walker') : !isDay(s.t) && ZONES[zone].outside ? (x < 0.3 ? 'tracker' : 'walker') : 'walker';
   }
   const tough = !opts.of && ty !== 'horde' && rng(s) < CFG.TOUGH;
@@ -826,9 +849,9 @@ function stepNoise(s, d) {
     } else if (s.noise[z] < 2) s['hint_' + z] = false;
   }
 }
-function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] += n; }
+function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] = (s.noise[z] || 0) + n; }
 export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
-const DEEP_LOOT = { market: ['food', 'water', 'bandage', 'battery', 'cloth'], checkpoint: ['food', 'bandage', 'plank'], pump: ['water', 'cloth'], eaves: ['plank', 'cloth'], roof: ['plank'] };
+const DEEP_LOOT = { pharmacy: ['reagent', 'syringe', 'alcohol', 'reagent'], market: ['food', 'water', 'bandage', 'battery', 'cloth'], checkpoint: ['food', 'bandage', 'plank'], pump: ['water', 'cloth'], eaves: ['plank', 'cloth'], roof: ['plank'] };
 export const noiseMax = (s) => (isDay(s.t) ? CFG.NOISE_SPAWN : CFG.NOISE_SPAWN_NIGHT);
 
 export const stamCap = (p) => Math.max(20, 100 - 25 * p.hunger - 35 * p.thirst);
@@ -1132,6 +1155,7 @@ function complete(s, r, t) {
         }
         else if ((to === 'market' || to === 'pump') && rng(s) < (isDay(s.t) ? (to === 'pump' ? 0.15 : 0.25) : 0.8)) spawnZombie(s, to);
       }
+      if (to === 'pharmacy' && !t.data.route && rng(s) < (isDay(s.t) ? 0.2 : 0.7)) spawnZombie(s, to);
       if (carried) { s.players[carried].zone = to; log(s, carried, 'self', 'carried.self', { zone: to, who: r }); }
       if (ledBody) {
         ledBody.zone = to; ledBody.st = 'idle'; ledBody.until = 0;
@@ -1307,6 +1331,28 @@ function complete(s, r, t) {
       }
       break;
     }
+    case 'brew': {
+      const B = CFG.BREW[t.data.id];
+      if (!B || p.zone !== 'pharmacy' || !brewReady(s, r, t.data.id)) { log(s, r, 'self', 'buildFail.self', {}); return; }
+      const pool = brewPool(s, r);
+      for (const [k, n] of Object.entries(B.need)) for (let c = 0; c < n; c++) { const it2 = pool.find((i) => i.kind === k && s.items[i.id]); if (it2) delete s.items[it2.id]; }
+      const made = addItem(s, t.data.id, { bag: r });
+      if (bagLoad(s, r) > CFG.CAP) { made.loc = { zone: p.zone }; made.found = true; }
+      emit(s, 'brewDone', r, p.zone, { item: t.data.id });
+      feat(s, 'brew', { who: r, item: t.data.id });
+      break;
+    }
+    case 'medicate':
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      p.stamina = Math.min(stamCap(p), p.stamina + CFG.PAINKILLER);
+      if (p.exhausted && p.stamina >= 25) p.exhausted = false;
+      emit(s, 'medicate', r, p.zone, {});
+      break;
+    case 'lastChoice':
+      if (!p.bite || p.dead) return;
+      kill(s, r, 'self');
+      break;
     case 'build': {
       const B = CFG.BUILD[t.data.id];
       if (!B || s.base[t.data.id] || p.zone !== 'dorm') return;
@@ -1592,6 +1638,21 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'takeOver', r, p.zone, { kind: ot.kind, to: o.role });
       return OK;
     }
+    case 'brew': {
+      if (p.zone !== 'pharmacy') return ERR('notHere');
+      if (!CFG.BREW[cmd.id]) return ERR('bad');
+      if (!brewReady(s, r, cmd.id)) return ERR('needItems');
+      startTask(s, r, 'brew', CFG.BREW[cmd.id].dur, { id: cmd.id });
+      emit(s, 'brewStart', r, p.zone, { item: cmd.id });
+      return OK;
+    }
+    // 전환되기 전에 스스로 마지막을 고른다 — 곁에 있으면 붙잡아 막을 수 있다(되돌릴 수 없음)
+    case 'lastChoice': {
+      if (!p.bite || p.bite.stage < 1 || p.bite.suppressed) return ERR('notNow');
+      startTask(s, r, 'lastChoice', CFG.LAST_DUR, {}, { interruptible: true });
+      emit(s, 'lastStart', r, p.zone, {});
+      return OK;
+    }
     case 'build': {
       if (p.zone !== 'dorm') return ERR('notHere');
       const B = CFG.BUILD[cmd.id];
@@ -1780,6 +1841,7 @@ export function applyCommand(s, r, cmd, now) {
       s.players[p.task.blockedBy].blocking = null;
       p.task = null;
       if (kind === 'sign' && s.flags.signBlocked && !s.flags.signOutcome) s.flags.signOutcome = 'yield';
+      if (kind === 'lastChoice') { s.flags['held_' + r] = true; feat(s, 'heldBack', { who: r }); }
       emit(s, 'yield', r, p.zone, { kind });
       return OK;
     }
@@ -1792,7 +1854,7 @@ export function applyCommand(s, r, cmd, now) {
       const kind = p.task.kind;
       if (kind === 'sign' && s.flags.signBlocked && !s.flags.signOutcome) s.flags.signOutcome = win ? 'pulled' : 'stopped';
       if (win) { p.task.blockedBy = null; p.task.contested = true; emit(s, 'pullWin', r, p.zone, { kind, to: b.role }); }
-      else { p.task = null; emit(s, 'pullLose', r, p.zone, { kind, to: b.role }); }
+      else { p.task = null; emit(s, 'pullLose', r, p.zone, { kind, to: b.role }); if (kind === 'lastChoice') { s.flags['held_' + r] = true; feat(s, 'heldBack', { who: r }); } }
       return OK;
     }
     case 'tugRelease': case 'tugGive': {
@@ -2517,6 +2579,8 @@ export function viewFor(s, r, sinceLog = 0) {
     bag: bagOf(s, r).map((i) => itemView(s, i, r)), mobile: selfMobile(p), multi: mult(p),
     searched: p.searches[p.zone] || 0, listened: p.listened, pipe: p.pipe, skipVote: p.skipVote,
     status: statusOf(s, p), turned: !!p.turned, lastScene: null,
+    canLast: !!(p.bite && p.bite.stage >= 1 && !p.bite.suppressed),
+    brew: p.zone === 'pharmacy' ? (() => { const pool = brewPool(s, r); return Object.entries(CFG.BREW).map(([id, B]) => ({ id, dur: B.dur, ok: brewReady(s, r, id), need: Object.entries(B.need).map(([k, n]) => ({ k, n, have: pool.filter((i) => i.kind === k).length })) })); })() : null,
     canMuzzle: !!muzzleItem(s, r), hasTies: !!hasKind(s, r, 'ties'),
     ghost: p.ghost ? { left: p.ghost.left, max: CFG.GHOST_SIGNALS } : null,
     body: p.dead && p.turned && !p.ghost ? (() => { const z = Object.values(s.zombies).find((x) => x.of === r); return z ? { zone: z.zone, st: z.st, muzzled: !!z.muzzled, tied: z.tiedTo || null, untie: p.zuntie ? Math.max(0, p.zuntie.at - s.t) : null, untieMax: CFG.ZUNTIE, moving: p.zmove ? { to: p.zmove.to, left: Math.max(0, p.zmove.at - s.t) } : null, hold: p.zhold ? p.zhold.left : 0, holdMax: CFG.ZHOLD, exits: ZONES[z.zone].exits.map((to) => ({ to, ok: !z.tiedTo && !(to === 'dorm' && !(z.zone === 'roof' && !s.roofDoor.locked)) && !zombieIn(s, to) })), prey: occupants(s, z.zone).length > 0 } : null; })() : null,

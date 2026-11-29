@@ -12,7 +12,8 @@ const LOCAL_ONLY = !!window.__LOCAL_ONLY__;
 const DIRS = {
   eaves: { roof: 'N', checkpoint: 'S', _glass: 'E' },
   checkpoint: { eaves: 'W', dorm: 'E', market: 'S', pump: 'S' },
-  market: { checkpoint: 'N' },
+  market: { checkpoint: 'N', pharmacy: 'E' },
+  pharmacy: { market: 'W' },
   pump: { checkpoint: 'N' },
   dorm: { roof: 'N', checkpoint: 'S', _glass: 'W' },
   roof: { eaves: 'W', dorm: 'E' },
@@ -275,7 +276,7 @@ function hintOf(v) {
   if (floor) push({ l: `${iname(floor.kind)} 줍기`, cmd: { type: 'pick', item: floor.id } });
   if (v.t >= 470) {
     const cm = clockMin(v.t), out = z !== 'dorm';
-    const home = () => { if (z === 'market') push({ l: '검문대로 돌아가기', sheet: 'route' }); else if (z === 'checkpoint') { push(go('dorm') || go('eaves')); } else if (z === 'eaves') { push(go('roof')); push(go('checkpoint')); } else if (z === 'roof') push(go('dorm')); };
+    const home = () => { if (z === 'pharmacy') push(go('market')); else if (z === 'market') push({ l: '검문대로 돌아가기', sheet: 'route' }); else if (z === 'checkpoint') { push(go('dorm') || go('eaves')); } else if (z === 'eaves') { push(go('roof')); push(go('checkpoint')); } else if (z === 'roof') push(go('dorm')); };
     if (v.busHere && z === 'checkpoint') { if (has(v, 'pass')) push({ l: '차에 타기', cmd: { type: 'board' }, risk: true }); return { text: has(v, 'pass') ? '이송 차량이 와 있다. 05:15에 떠난다. 타면 여기서 끝이고, 재검사에서 상처가 보이면 탈 수 없다.' : '이송 차량이 와 있다. 이송증이 없으면 탈 수 없다.', btns }; }
     if (v.t < v.busAt && v.busAt - v.t < 60 && has(v, 'pass')) { if (z !== 'checkpoint') { push(go('checkpoint')); push(go('eaves')); push(go('roof')); } return { text: '05:00에 검문대 앞으로 이송 차량이 온다. 탈지, 보낼지.', btns }; }
     if (out && !v.isDay) { home(); return { text: '밤이다. 바깥에서는 조금만 소리가 나도 몰려온다. 숙직실로 돌아가자.', btns }; }
@@ -288,6 +289,13 @@ function hintOf(v) {
       push({ l: '돌아가기', sheet: 'route' });
       const sc = m.scouted, crowd = ['main', 'alley'].filter((k) => rv(sc, k) === 'crowd').map((k) => ROUTE_TEXT[k]);
       return { text: `물통 ${jug.left}/${v.cfg.jugCap}. 반이면 가볍게 빨리, 가득이면 무거워져 느리고 싸울 수 없다(함께 들면 괜찮다).${crowd.length ? ` 마지막으로 알기로 ${crowd.join('·')}에 무리.` : ''} 숨겨 두고 빈손으로 갈 수도 있다.`, btns };
+    }
+    if (z === 'pharmacy') {
+      const ready = (m.brew || []).filter((b) => b.ok);
+      if (ready.length) push({ l: '조제대', sheet: 'act' });
+      push({ l: '약국 뒤지기', cmd: { type: 'search' } });
+      push(go('market'));
+      return { text: ready.length ? `조제대에서 만들 수 있다: ${ready.map((b) => iname(b.id)).join(' · ')}.` : '시약·주사기·알코올을 모으면 조제대에서 약을 만들 수 있다.', btns };
     }
     if (z === 'market') {
       const full = m.load >= v.cfg.cap;
@@ -517,8 +525,8 @@ const ui = {
     return `<div class="cards">${me}${pt}</div>`;
   },
   renderMap(v) {
-    const pos = { roof: '1 / 4', eaves: '1 / 2', dorm: '3 / 4', checkpoint: '1 / 4', market: '1 / 2', pump: '3 / 4' };
-    const rowOf = { roof: 1, eaves: 2, dorm: 2, checkpoint: 3, market: 4, pump: 4 };
+    const pos = { roof: '1 / 4', eaves: '1 / 2', dorm: '3 / 4', checkpoint: '1 / 4', market: '1 / 2', pharmacy: '2 / 3', pump: '3 / 4' };
+    const rowOf = { roof: 1, eaves: 2, dorm: 2, checkpoint: 3, market: 4, pharmacy: 4, pump: 4 };
     const cells = Object.keys(pos).map((z) => `<i class="mc${v.me.zone === z ? ' here' : ''}${v.partner.zone === z ? ' pt' : ''}" style="grid-column:${pos[z]};grid-row:${rowOf[z]}"></i>`).join('');
     this.set('mini', cells);
   },
@@ -713,7 +721,7 @@ const ui = {
         bs.push(cmd('어깨 빌려주기', { type: 'offer', kind: 'lean' }));
       }
       const pt = P2.task;
-      if (pt && pt.interruptible) bs.push(cmd(pt.kind === 'sign' ? '종이 누르기' : pt.kind === 'move' ? '붙잡기' : '손 얹기', 'block', ' inv'));
+      if (pt && pt.interruptible) bs.push(cmd(pt.kind === 'sign' ? '종이 누르기' : pt.kind === 'move' || pt.kind === 'lastChoice' ? '붙잡기' : '손 얹기', 'block', pt.kind === 'lastChoice' ? ' risk' : ' inv'));
       if (P2.helpable && !(m.task && m.task.kind === 'help')) bs.push(cmd('거들기', 'help'));
       if (P2.takeable) bs.push(cmd('대신 맡기', 'takeOver'));
       if (P2.heavy) bs.push(cmd(P2.carriedByMe ? '그만 들기' : '함께 들기', 'carryWith', P2.carriedByMe ? '' : ' inv'));
@@ -729,6 +737,7 @@ const ui = {
     if (zid === 'dorm' && v.under && v.under.knows && v.under.open) out.push(card('보일러실 계단', '', '', [btn('지하로', 'data-sheet="route"')], ' thing'));
     // 이 구역의 물건
     const T = (title, sub, bs) => out.push(card(esc(title), sub ? esc(sub) : '', '', bs, ' thing'));
+    if (zid === 'pharmacy') T('조제대', (m.brew || []).some((b) => b.ok) ? '만들 수 있는 약이 있다' : '재료가 모자라다', [btn('조제대 보기', 'data-sheet="act"', ' inv')]);
     if (zid === 'eaves') { if (!m.pipe) T('배수관', '', [cmd('뒤를 확인', 'pipe')]); T('숙직실 창', '', [cmd('두드리기', 'knock'), btn('창틀 보기', 'data-sheet="bag"')]); }
     if (zid === 'checkpoint') {
       const bs = [];
@@ -799,10 +808,15 @@ const ui = {
       html = `<p><b>${esc(iname(v.tug.item))}</b>에 두 손이 동시에 닿았다.${v.tug.mine === 'keep' ? ' 놓지 않고 버틴다.' : ''}</p>
         <div class="row"><button class="btn" data-cmd="tugRelease">놓기</button><button class="btn" data-cmd="tugGive">건네기</button><button class="btn inv" data-cmd="tugKeep">계속 쥐기</button></div>`;
     } else if (m.task && m.task.blockedBy) {
-      const what = m.task.kind === 'sign' ? '종이를 누르고 있다' : m.task.kind === 'move' ? '팔을 붙잡고 있다' : '문을 밀고 있다';
+      const what = m.task.kind === 'lastChoice' ? '손목을 붙잡고 있다' : m.task.kind === 'sign' ? '종이를 누르고 있다' : m.task.kind === 'move' ? '팔을 붙잡고 있다' : '문을 밀고 있다';
       html = `<p><b>${esc(j(m.task.blockedBy, '이'))}</b> ${what}.</p><div class="row"><button class="btn" data-cmd="yield">놓고 물러나기</button><button class="btn inv" data-cmd="pull">뿌리치기</button></div>`;
     } else if (m.blocking) {
       html = `<p>${esc(NAMES[m.blocking])}를 막고 있다. 시간은 계속 흐른다.</p><div class="row"><button class="btn" data-cmd="release">놓아 주기</button></div>`;
+    } else if (v.partner.rel === 'same' && v.partner.task && v.partner.task.kind === 'lastChoice') {
+      // 상대가 전환되기 전에 마지막을 고르려 한다 — 붙잡을 수 있다
+      danger = true;
+      const pt = v.partner.task, pn2 = NAMES[v.partner.role];
+      html = `<p><b>${esc(j(pn2, '이'))} 말없이 등을 돌렸다.</b> ${pt.interruptible ? '지금이라면 붙잡을 수 있다.' : '손이 닿지 않는다.'}</p>${pt.interruptible ? '<div class="row"><button class="btn risk" data-cmd="block">붙잡기</button></div>' : ''}`;
     } else if (z && z.st === 'warn') {
       danger = true;
       const parts = v.zone.exits.filter((e) => !e.why && !e.far).map((e) => `<button class="btn inv" data-move="${e.to}">${esc(j(ZONE_TEXT[e.to].short, '으로'))}</button>`);
@@ -1066,6 +1080,10 @@ const ui = {
     }
     if ((z === 'roof' || z === 'checkpoint') && v.isDay) row({ type: 'scout' }, z === 'roof' ? '길 살피기 (큰길·뒷골목)' : '큰길 살피기', `오늘 어느 길에 무리가 있는지 · ${secs(CFG.DUR.scout)}초`);
     if (z === 'checkpoint' && v.busHere) row({ type: 'board' }, '이송 차량 타기', '이송증 · 재검사 · 타면 여기서 끝');
+    if (z === 'pharmacy' && m.brew) for (const b of m.brew) {
+      const need = b.need.map((x) => `${iname(x.k)} ${x.have}/${x.n}`).join(' · ');
+      rows.push(`<button class="li${b.ok ? '' : ' off'}" ${b.ok ? `data-cmd='${esc(JSON.stringify({ type: 'brew', id: b.id }))}'` : 'disabled'}><span>${esc(iname(b.id))} 만들기</span><span class="dim">${esc(need)} · ${secs(b.dur)}초</span></button>`);
+    }
     if (z === 'eaves' && !m.pipe) row({ type: 'pipe' }, '배수관 뒤 확인', `외벽 배수관 · ${dur('pipe')}`);
     if (v.bcast && !m.listened) row({ type: 'listen' }, '방송 끝까지 듣기', `${secs(CFG.LISTEN)}초 · 자리를 뜨면 놓친다`);
     if (v.skip) row({ type: 'skip' }, m.skipVote ? '시간 넘기기 취소' : '다음 일까지 시간 넘기기', `${clock(v.skip.to)}까지 · 둘 다 눌러야 넘어간다`);
@@ -1086,6 +1104,13 @@ const ui = {
     }
     if (v.partner.rel === 'same' && (v.partner.down || m.supporting)) row({ type: 'support' }, m.supporting ? '부축 그만' : `${NAMES[v.partner.role]} 부축하기`, '함께 이동 · 느려짐');
     rows.push(`<button class="li" data-sheet="talk"><span>쪽지 쓰기</span></button>`);
+    if (m.canLast) {
+      // 두 번 눌러야 한다: 되돌릴 수 없음
+      const armed = this.lastArm && Date.now() - this.lastArm < 6000;
+      rows.push(armed
+        ? `<button class="li risk" data-cmd='${esc(JSON.stringify({ type: 'lastChoice' }))}'><span>정말 고른다</span><span class="dim">되돌릴 수 없음 · 곁에 있으면 붙잡을 수 있다</span></button>`
+        : `<button class="li" data-act="armLast"><span>전환되기 전에 스스로 마지막을 고르기</span><span class="dim">되돌릴 수 없음</span></button>`);
+    }
     return `<div class="list">${rows.join('')}</div>`;
   },
   sheet_bag(v) {
@@ -1166,7 +1191,7 @@ const ui = {
     const sc = me.scouted;
     const rs = (k) => (rv(sc, k) ? `${rv(sc, k) === 'crowd' ? '무리' : '조용'} ${clock(rvt(sc, k))}` : '모름');
     const tags = ['water', 'supply', 'crowd', 'danger', 'wait'];
-    const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pump'];
+    const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pharmacy', 'pump'];
     const markZone = this.markZone || me.zone;
     const info = [[NAMES[p.role], where], ['큰길', rs('main')], ['뒷골목', rs('alley')], ['옥상 문', v.zone.door ? (v.zone.door.locked ? '잠김' : '열림') : '여기선 모름'], ['검문', v.checkpointOpen ? '열림' : '닫힘']];
     return `<div class="mapg">
@@ -1176,7 +1201,7 @@ const ui = {
         <div class="mlink" aria-hidden="true"><i></i><i></i></div>
         <div class="mrow">${cell('checkpoint')}</div>
         <div class="mlink far" aria-hidden="true"><i></i><i></i></div>
-        <div class="mrow two">${cell('market')}${cell('pump')}</div>
+        <div class="mrow two">${cell('market')}<span class="mglass" aria-hidden="true">—</span>${cell('pharmacy')}${cell('pump')}</div>
       </div>
       <dl class="minfo">${info.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
       ${p.rel === 'same' && p.zone ? '<button class="btn sm" data-cmd="shareMap" style="width:100%">지도 함께 펴기</button>' : ''}
@@ -1450,6 +1475,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'sigs') { ui.sigOpen = !ui.sigOpen; ui.prev.quick = null; ui.refresh(); return; }
   if (d.dev) { ui.send({ type: 'dev', ...JSON.parse(d.dev) }); return; }
   if (d.act === 'close') { ui.close(); return; }
+  if (d.act === 'armLast') { ui.lastArm = Date.now(); ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'hints') { ui.hints = !ui.hints; store.set('saebyeok-hints', ui.hints ? 'on' : 'off'); ui.prev = {}; ui.refresh(); return; }
   if (d.hmove) { const v = ui.view(); const ex = v && v.zone.exits.find((e) => e.to === d.hmove); if (ex && ex.far) { ui.open('route'); return; } ui.send({ type: 'move', to: d.hmove }); return; }
   if (d.act === 'home') { document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target')); document.body.classList.remove('tut'); ui.close(); location.hash = ''; showLobby(); return; }
