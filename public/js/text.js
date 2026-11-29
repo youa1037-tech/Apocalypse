@@ -765,6 +765,15 @@ export const LOG = {
   'brewStart.same': '{who:이} 조제대 앞에서 약병을 고른다.',
   'brewDone.self': (a) => `${j(iname(a.item), '을')} 만들었다.`,
   'brewDone.same': (a) => `${j(a.who, '이')} ${j(iname(a.item), '을')} 만들었다.`,
+  'morningNote.self': (a) => {
+    const src = (x, w) => (x === 'bag' ? `${w}은 가방에서` : x === 'stock' ? `${w}은 비축분에서` : `${w}이 없었다`);
+    const bits = [src(a.water, '물'), src(a.food, '식량')];
+    if (a.thirst) bits.push(`갈증 ${a.thirst}일째`);
+    if (a.hunger) bits.push(`허기 ${a.hunger}일째`);
+    const st = a.stock ? ` 남은 비축: 물 ${a.stock.water} · 식량 ${a.stock.food}.` : '';
+    const made = (a.made || []).includes('water') ? ' 정수 통에 물이 한 몫 고였다.' : '';
+    return `${a.day}일째 아침 06:00. ${bits.join(', ')}.${st}${made}`;
+  },
   'warm.self': '핫팩을 흔들어 품에 넣는다. 가슴께부터 따뜻해진다.',
   'warm.same': '{who:이} 핫팩을 흔들어 품에 넣는다.',
   'snack.self': '초콜릿을 한 조각 문다. 단맛에 정신이 든다.',
