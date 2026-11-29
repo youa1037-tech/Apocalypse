@@ -78,7 +78,7 @@ function ledger(v) {
   const earned = t.trips ? `이번 판에 길어 온 물 ${t.water} · 가져온 식량 ${t.food} · 원정 ${t.trips}번${t.carry ? ` · 함께 든 길 ${t.carry}번` : ''}` : '';
   return { ride, stay, mornings, earned, canRide: has(v, 'pass') && !m.bite };
 }
-const busWindow = (v) => v.t >= v.busAt - 720 && v.t < v.busAt + 15;
+const busWindow = (v) => v.busAt != null && v.t >= v.busAt - 720 && v.t < v.busAt + 15;
 function ledgerHtml(v) {
   const L = ledger(v);
   return `<div class="ledger"><div><div class="lh">탄다</div>${L.ride.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div><div><div class="lh">차를 보내고 남는다</div>${L.stay.map((x) => `<div>· ${esc(x)}</div>`).join('')}</div></div>${L.earned ? `<p class="dim" style="margin:6px 0 0">${esc(L.earned)}</p>` : ''}`;
@@ -147,7 +147,7 @@ class LocalHost {
   view(role) { return viewFor(this.s, role, 0); }
   send(role, cmd) { const r = applyCommand(this.s, role, cmd, Date.now()); this.save(); return r; }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.s)); } catch { /* 저장 불가 환경 */ } }
-  restart() { this.s = createGame((Math.random() * 1e9) | 0, Date.now(), { dev: true, archive: archiveOf(this.s) }); this.save(); }
+  restart() { this.s = createGame((Math.random() * 1e9) | 0, Date.now(), { dev: true, mode: this.s.mode, archive: archiveOf(this.s) }); this.save(); }
 }
 LocalHost.prototype.n = 0;
 
@@ -230,6 +230,10 @@ const UNLOCK = {
   bite: { when: (v) => !!v.me.bite, msg: '새로 열림 — 진단 · 절단: [행동]에서' },
 };
 const unlocked = (v, k) => !UNLOCK[k] || UNLOCK[k].when(v);
+// 생존 모드 기록(이 기기)
+const SURV_KEY = 'saebyeok-survival-best', CLEAR_KEY = 'saebyeok-cleared';
+const survBest = () => { try { return +localStorage.getItem(SURV_KEY) || 0; } catch { return 0; } };
+const survivalOpen = () => { try { if (localStorage.getItem(CLEAR_KEY) || new URLSearchParams(location.search).has('dev')) return true; const l = JSON.parse(localStorage.getItem('saebyeok-local-v9') || 'null'); return !!(l && l.archive && l.archive.length); } catch { return false; } };
 const has = (v, k) => v.me.bag.some((i) => i.kind === k);
 function goalsOf(v, ui) {
   const m = v.me, inside = m.zone === 'dorm';
@@ -1136,7 +1140,8 @@ const ui = {
     if (v.phase !== 'play' || v.me.dead) { el.hidden = true; return; }
     const m = v.me;
     const left = Math.max(0, v.busAt - v.t), hh = Math.floor(left / 60), mm = Math.round(left % 60);
-    const bus = v.busHere ? '와 있다' : hh >= 3 ? `${hh}시간` : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
+    const surv = v.mode === 'survival';
+    const bus = surv ? `${v.day}일째${survBest() ? ` · 최고 ${survBest()}` : ''}` : v.busHere ? '와 있다' : hh >= 3 ? `${hh}시간` : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
     const st = m.lastStock;
     const stock = st ? `물${st.water} 식${st.food}<small>${clock(st.t)}</small>` : '<small>못 봄</small>';
     const d = v.zone.door ? { ...v.zone.door, t: v.t, live: true } : m.lastDoor;
@@ -1150,7 +1155,7 @@ const ui = {
     if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}까지 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
     const seesBeacon = ['dorm', 'roof', 'checkpoint', 'eaves', 'market', 'pump'].includes(m.zone);
     const bOn = seesBeacon && m.beacon && m.beacon.on;
-    const html = `<div class="svr">${cell(`D${v.day} · 버스`, bus, left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
+    const html = `<div class="svr">${cell(surv ? '끝없는 밤' : `D${v.day} · 버스`, bus, !surv && left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
     el.hidden = false;
     if (el.innerHTML !== html) el.innerHTML = html;
   },
@@ -1228,7 +1233,7 @@ const ui = {
     const led = busWindow(v) || v.t < v.busAt ? `<div class="sh">${v.busLast ? '5일째' : '3일째'} 05:00 ${v.busLast ? '마지막' : '첫'} 이송 차량${v.busSeats === 1 ? ' (한 자리)' : ''} — 탈까, 보낼까</div>${ledgerHtml(v)}` : '';
     const D = v.cfg.days || 5, buses = (v.cfg.busDays || [3, 5]);
     const track = Array.from({ length: D }, (_, i) => { const d = i + 1; return `<span class="dt${d < v.day ? ' past' : d === v.day ? ' now' : ''}${buses.includes(d) ? ' bus' : ''}"><b>${d}</b>${buses.includes(d) ? '<i>05:00</i>' : ''}</span>`; }).join('');
-    const big = `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p><div class="today"><b>오늘</b><span>${esc(TODAY[Math.min(v.day, 5)] || '')}</span></div>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
+    const big = v.mode === 'survival' ? `<div class="bigg"><div class="bg-h">끝없는 밤 · ${v.day}일째</div><p>이송 차량은 오지 않는다. 날마다 좀비가 늘고, 바깥은 조금씩만 다시 찬다. 사흘마다 무전으로 보급품 투하 소식이 온다 — 좋은 물건과 함께 몰려온다.</p><div class="today"><b>기록</b><span>${survBest() ? `이 기기 최고 ${survBest()}일` : '아직 기록이 없다'}</span></div>${v.drop ? `<div class="today"><b>보급</b><span>${esc(zname(v.drop))}에 떨어졌다</span></div>` : ''}</div>` : `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p><div class="today"><b>오늘</b><span>${esc(TODAY[Math.min(v.day, 5)] || '')}</span></div>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
     return `${big}${hl}${led}<div class="list gls">${g.list.map(row).join('')}</div>
       ${v.buildNeed && v.have ? `<div class="sh">거점 설비 — 모으는 이유</div><div class="list gls">${Object.entries(BUILD_TEXT).map(([id, b]) => { const need = v.buildNeed[id].need; const prog = Object.entries(need).map(([k, n]) => `${iname(k)} ${Math.min(v.have[k] || 0, n)}/${n}`).join(' · '); return row({ t: b.name, d: v.base[id] ? `갖췄다 — ${b.good}` : `${prog} → ${b.good}`, done: !!v.base[id], opt: true }); }).join('')}</div>` : ''}
       ${g.bite ? `<div class="sh">물렸다면</div><div class="list gls">${g.bite.map(row).join('')}</div>` : ''}
@@ -1495,7 +1500,7 @@ const ui = {
         ${warn.length ? `<p class="pt" style="font-size:14px">${warn.map((l) => `<span>· ${esc(l)}</span>`).join('')}</p>` : ''}
         ${ration ? `<div class="sh">배급</div>${ration}` : ''}
         <div class="sh">비축</div><p style="margin:0">${stock}</p>${(mo.made || []).length ? `<p class="dim" style="margin:4px 0 0">${mo.made.map((x) => x === 'water' ? '정수 통: 물 1이 생겼다' : x === 'charge' ? '충전기: 무전기가 꽉 찼다' : '벽 지도: 둘의 표시를 합쳤다').join(' · ')}</p>` : ''}
-        ${mo.day === 2 ? `<div class="sh">내일 05:00 이송 차량</div>${ledgerHtml(v)}` : ''}
+        ${mo.day === 2 && v.mode !== 'survival' ? `<div class="sh">내일 05:00 이송 차량</div>${ledgerHtml(v)}` : ''}
         <div class="sh">오늘</div><p class="dim" style="margin:0">검문 07–17시 · 해 질 녘 18시 · ${mo.day < 3 ? '첫 차 내일 05시(1자리)' : mo.day < 5 ? '마지막 차 5일째 05시' : '마지막 차는 떠났다'}</p>
         <div class="sh">생존일지 — 어제</div>
         ${prevLines}
@@ -1507,6 +1512,10 @@ const ui = {
     const dl = $('#diaryLine'); if (dl && document.activeElement !== dl && dl.value !== (this.dline[v.role] || '')) dl.value = this.dline[v.role] || '';
   },
   renderResult(v) {
+    try {
+      if (v.mode === 'survival') { const d = (v.result && v.result.end && v.result.end.day) || v.day; if (d > survBest()) localStorage.setItem(SURV_KEY, String(d)); }
+      else localStorage.setItem(CLEAR_KEY, '1');
+    } catch { /* */ }
     const c = v.result;
     const row = (r) => {
       const p = c.players[r];
@@ -1524,7 +1533,7 @@ const ui = {
     const shared = c.shared ? `${fmt(c.shared.type + '.same', c.shared.a, '_')} (${clock(c.shared.t)})` : RESULT_CARD.noShared;
     const mine = c.players[v.role];
     const e = c.end || {};
-    const head = `<div class="rt">${e.day || 1}일째 — ${esc(RESULT_CARD.ends[e.reason] || RESULT_CARD.title)}</div><p class="dim" style="margin:0 0 8px">${e.reason === 'death' ? esc(j(NAMES[e.who], '을') + ' 잃었다.') : ''} 버틴 날: ${e.day || 1}일</p>`;
+    const head = v.mode === 'survival' ? `<div class="rt">끝없는 밤 — ${e.day || 1}일 버텼다</div><p class="dim" style="margin:0 0 8px">이 기기 최고 기록 ${Math.max(survBest(), e.day || 1)}일</p>` : `<div class="rt">${e.day || 1}일째 — ${esc(RESULT_CARD.ends[e.reason] || RESULT_CARD.title)}</div><p class="dim" style="margin:0 0 8px">${e.reason === 'death' ? esc(j(NAMES[e.who], '을') + ' 잃었다.') : ''} 버틴 날: ${e.day || 1}일</p>`;
     const T = c.totals || {}, Lf = c.left || { water: 0, food: 0 };
     const more = Math.floor(Math.min(Lf.water, Lf.food) / 2);
     const leaveLine = e.reason === 'bus' ? `숙직실에 물 ${Lf.water} · 식량 ${Lf.food}을 남기고 떠났다.${more ? ` 남았다면 둘이 아침을 ${more}번 더 먹을 수 있었다.` : ''}` : `남은 비축: 물 ${Lf.water} · 식량 ${Lf.food}`;
@@ -1696,6 +1705,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'restart') { ui.coachTarget = null; ui.prev = {}; ui.page = {}; ui.pick = {}; ui.line = {}; ui.dpick = {}; ui.dline = {}; ui.host.restart(); ui.close(); ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'search') { ui.send({ type: 'search' }); if (ui.sheet === 'near') ui.close(); return; }
   if (d.act === 'local') { startLocal(); return; }
+  if (d.act === 'mode') { ui.mode = d.m; document.querySelectorAll('#modePick .mp').forEach((b) => b.classList.toggle('on', b.dataset.m === d.m)); return; }
   if (d.act === 'tutorial') { ui.coachTarget = null; ui.prev = {}; ui.start(new TutorialHost(), 'ren'); return; }
   if (d.act === 'coachNext') { ui.host.next(); ui.prev.coach = null; ui.refresh(); return; }
   if (d.act === 'coachSkip') { ui.host.skipChapter(); ui.prev.coach = null; ui.close(); ui.refresh(); return; }
@@ -1783,12 +1793,15 @@ function showLobby() {
   $('#game').hidden = true; $('#lobby').hidden = false; $('#result').hidden = true;
   $('#online').hidden = LOCAL_ONLY; $('#localNote').hidden = !LOCAL_ONLY;
   $('#rolePick').hidden = true;
+  $('#modePick').hidden = !survivalOpen();
+  if (!survivalOpen()) ui.mode = 'story';
 }
-function startLocal() { ui.start(ui.host && ui.host.local ? ui.host : new LocalHost(), 'ren'); }
+function startLocal() { const h = ui.host && ui.host.local ? ui.host : new LocalHost(); if ((h.s.mode || 'story') !== (ui.mode || 'story')) { h.s = createGame((Math.random() * 1e9) | 0, Date.now(), { dev: true, mode: ui.mode, archive: archiveOf(h.s) }); h.save(); } ui.start(h, 'ren'); }
 async function createRoom() {
   try {
     const dev = new URLSearchParams(location.search).has('dev') ? '?dev=1' : '';
-    const r = await fetch('/api/room' + dev, { method: 'POST' });
+    const q = new URLSearchParams(dev ? { dev: '1' } : {}); if (ui.mode === 'survival') q.set('mode', 'survival');
+    const r = await fetch('/api/room' + (q.toString() ? '?' + q : ''), { method: 'POST' });
     const { code } = await r.json();
     location.hash = code; joinRoom(code);
   } catch { toast('방을 만들 수 없다. 배포 상태를 확인하세요.'); }

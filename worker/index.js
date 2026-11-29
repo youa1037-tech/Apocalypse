@@ -12,7 +12,7 @@ export default {
       let code = '';
       for (let i = 0; i < 5; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      await stub.fetch(`https://room/init?dev=${url.searchParams.get('dev') ? 1 : 0}`, { method: 'POST' });
+      await stub.fetch(`https://room/init?dev=${url.searchParams.get('dev') ? 1 : 0}&mode=${url.searchParams.get('mode') === 'survival' ? 'survival' : 'story'}`, { method: 'POST' });
       return json({ code });
     }
     const m = url.pathname.match(/^\/api\/room\/([A-Z0-9]{5})\/(ws|info)$/);
@@ -37,7 +37,7 @@ export class Room {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === '/init') {
-      this.meta = { created: true, dev: url.searchParams.get('dev') === '1', tokens: {} };
+      this.meta = { created: true, dev: url.searchParams.get('dev') === '1', mode: url.searchParams.get('mode') === 'survival' ? 'survival' : 'story', tokens: {} };
       this.s = null;
       await this.ctx.storage.put('meta', this.meta);
       await this.ctx.storage.delete('s');
@@ -77,7 +77,7 @@ export class Room {
     const now = Date.now();
     const both = this.conns.has('ren') && this.conns.has('akechi');
     if (!this.s && both) {
-      this.s = createGame((Math.random() * 1e9) | 0, now, { dev: this.meta.dev });
+      this.s = createGame((Math.random() * 1e9) | 0, now, { dev: this.meta.dev, mode: this.meta.mode });
     }
     if (this.s && this.s.phase === 'play') {
       advance(this.s, now);
@@ -107,7 +107,7 @@ export class Room {
       if (m.cmd.type !== 'typing') this.save();
       this.pushAll();
     } else if (m.type === 'restart' && this.s.phase === 'result') {
-      this.s = createGame((Math.random() * 1e9) | 0, Date.now(), { dev: this.meta.dev, archive: archiveOf(this.s) });
+      this.s = createGame((Math.random() * 1e9) | 0, Date.now(), { dev: this.meta.dev, mode: this.meta.mode, archive: archiveOf(this.s) });
       for (const c of this.conns.values()) { c.lastLog = 0; try { c.ws.send(JSON.stringify({ type: 'hello', role: c.role, token: this.meta.tokens[c.role] })); } catch { /* */ } }
       if (!(this.conns.has('ren') && this.conns.has('akechi'))) { this.s.paused = true; this.s.pauseReason = 'disconnect'; }
       this.save();
