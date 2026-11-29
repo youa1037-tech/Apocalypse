@@ -129,12 +129,12 @@ export function hotspotsFor(v) {
 export function hotspotsHtml(spots, map, esc, cw = 9999) {
   return spots.map((s) => {
     const r = map(s);
-    // 이름표가 장면 밖으로 잘리지 않게: 가장자리면 안쪽으로 붙이고, 키 큰 곳은 위쪽에 단다
+    // 이름표는 없다(장면 위에 글씨를 띄우지 않는다). 출구에만 화살표 하나
     const al = s.la ? 'al-' + s.la : r.x + r.w > cw - 48 ? 'al-r' : r.x < 48 ? 'al-l' : '';
     const lt = s.lt || r.h > 70 ? 'lt' : '';
     const attr = s.off ? `data-hsoff="1"${s.msg ? ` data-hsmsg="${esc(s.msg)}"` : ''}` : s.move ? `data-move="${s.move}"` : s.sheet ? `data-sheet="${s.sheet}"` : s.cmd ? `data-cmd='${esc(JSON.stringify(s.cmd))}'` : 'data-hsoff="1"';
     const cls = ['hs', s.off ? 'off' : '', s.hot ? 'hot' : '', s.danger ? 'danger' : '', s.busy ? 'busy' : '', al, lt].filter(Boolean).join(' ');
     if (r.w < 8 || r.h < 8) return '';
-    return `<button type="button" class="${cls}" data-hs="${s.id}" ${attr} aria-label="${esc(s.label)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><i class="hsc tl"></i><i class="hsc br"></i><span class="hsl">${esc(s.label)}</span></button>`;
+    return `<button type="button" class="${cls}" data-hs="${s.id}" ${attr} aria-label="${esc(s.label)}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><i class="hsc tl"></i><i class="hsc br"></i>${s.pin ? `<span class="hsp">${s.pin === 'l' ? '◀' : '▶'}</span>` : ''}</button>`;
   }).join('');
 }

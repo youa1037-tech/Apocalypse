@@ -631,7 +631,7 @@ export const LOG = {
   'special.akechi.bus': '(그 문장이군. 누군가의 장난이 아니라, 경고였어.)',
   'special.ren.bus': '(아케치가 읊어 준 그대로다.)',
   nSleeptalk: (a) => `${j(a.who, '이')} 잠결에 낮게 중얼거린다. 뭉개진 발음 사이로 누군가의 이름 하나만 또렷하게 들린다.`,
-  nQuiet: (a) => `아주 조용하다. (${QUESTIONS[a.q]})`,
+  nQuiet: '아주 조용하다.',
   'fillStart.self': '펌프 손잡이를 잡는다.',
   'fillStart.same': '{who:이} 펌프질을 시작한다.',
   'fillStart.near': '멀리서 삐걱거리는 펌프 소리.',

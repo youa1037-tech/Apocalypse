@@ -1464,6 +1464,8 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
 .hs.lt .hsl{bottom:auto;top:4px}
 .hs.pressed .hsc{animation:hsPop .28s ease-out}
 .hs .hsl.hide{visibility:hidden}
+.hs .hsp{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;line-height:1;color:#EAEBEC;opacity:.8;pointer-events:none;text-shadow:0 0 3px #000}
+.hs.al-l .hsp{left:4px}.hs.al-r .hsp{right:4px}.hs:not(.al-l):not(.al-r) .hsp{left:50%;transform:translate(-50%,-50%)}
 .hs.pressed .hsl.hide{visibility:visible;z-index:2}
 @keyframes hsPulse{50%{opacity:.25}}
 @keyframes hsPop{0%{transform:scale(1.6);opacity:1}100%{transform:scale(1);opacity:.65}}
