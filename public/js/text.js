@@ -659,6 +659,11 @@ export const LOG = {
   'search.same': '{who:이} 주변을 뒤진다.',
   'searchDone.found': (a) => `뒤져서 찾았다: ${a.items.map((k) => ITEM_TEXT[k].name).join(', ')}.`,
   'searchDone.none': '더 찾을 만한 건 없어 보인다.',
+  // a.zone은 이미 구역 이름으로 바뀌어 들어온다(a.from은 아이디 그대로)
+  'overlook.zAppear': (a) => `옥상에서 보인다 — ${a.zone}에 무언가 나타났다.`,
+  'overlook.zFollow': (a) => `옥상에서 보인다 — ${a.from && ZONE_TEXT[a.from] ? ZONE_TEXT[a.from].short + '에서 ' : ''}${j(a.zone, '으로')} 무언가 옮겨 간다.`,
+  'overlook.zWake': (a) => `옥상에서 보인다 — ${a.zone}에 웅크려 있던 것이 일어선다.`,
+  'overlook.crowd': (a) => `옥상에서 보인다 — ${a.zone} 쪽 길에 무리가 몰렸다.`,
   'ration.self': (a) => {
     const w = a.kind === 'water' ? '물' : '식량', v = a.kind === 'water' ? '마셨다' : '먹었다';
     if (a.split) return `한 몫을 반씩 나눠 ${v}. 허기도 갈증도 그대로지만, 더 나빠지지는 않았다.`;
@@ -830,9 +835,9 @@ export const LOG = {
   'ghostStart.self': '숨이 멎었다. 그런데 아직 여기 있다. 손은 아무것도 붙잡지 못한다. 불빛 정도는 흔들 수 있을 것 같다.',
   'ghostSent.self': (a) => ({ flicker: '불빛을 한 번 흔들었다.', static: '잡음 속으로 손을 뻗었다.', knock: '벽을 두 번 두드렸다.' })[a.k] || '',
   'ghostSay.self': (a) => `(닿지 않는 말) 「${a.text}」`,
-  'ghost.flicker': (a) => (a.zone === 'dorm' ? '형광등이 한 번, 길게 깜빡였다.' : a.zone === 'market' ? '깨진 간판 불이 한 번 살아났다 꺼졌다.' : '어디선가 불빛이 한 번 흔들렸다.'),
+  'ghost.flicker': (a) => (a.zone === ZONE_TEXT.dorm.name ? '형광등이 한 번, 길게 깜빡였다.' : a.zone === ZONE_TEXT.market.name ? '깨진 간판 불이 한 번 살아났다 꺼졌다.' : '어디선가 불빛이 한 번 흔들렸다.'),
   'ghost.static': '귓가에 짧은 잡음이 스쳤다. 누가 숨을 들이쉬는 소리 같았다.',
-  'ghost.knock': (a) => (a.zone === 'dorm' ? '벽 너머에서 두 번, 똑똑. 그쪽엔 아무도 없을 텐데.' : '등 뒤에서 두 번, 무언가 두드리는 소리. 돌아봐도 아무도 없다.'),
+  'ghost.knock': (a) => (a.zone === ZONE_TEXT.dorm.name ? '벽 너머에서 두 번, 똑똑. 그쪽엔 아무도 없을 텐데.' : '등 뒤에서 두 번, 무언가 두드리는 소리. 돌아봐도 아무도 없다.'),
   statusOn: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태가 되었다.`,
   statusOff: (a) => `[${STATUS_TEXT[a.st]}] 상태가 풀렸다.`,
   statusSeen: (a) => `${j(a.who, '이')} [${STATUS_TEXT[a.st]}] 상태로 보인다.`,

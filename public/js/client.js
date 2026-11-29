@@ -424,6 +424,7 @@ const ui = {
     this.renderQuick(v);
     this.renderTask(v);
     this.renderNoise(v);
+    this.renderOverlook(v);
     this.renderInput(v);
     if (this.sheet) this.renderSheet(v);
     $('#prologue').hidden = v.phase !== 'prologue' && v.phase !== 'morning';
@@ -905,6 +906,25 @@ const ui = {
     const out = [];
     if (this.sigOpen && v.channel !== 'none') for (const [k, t] of Object.entries(SIGNAL_TEXT)) out.push(`<button class="qc sig" data-sig="${k}">${esc(t)}</button>`);
     this.set('quick', out.join(''));
+  },
+  // 옥상 관측판: 옥상에 있는 쪽만 바깥 네 구역을 내려다본다. 줄을 누르면 그 내용을 상대에게 알린다
+  renderOverlook(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#overlookHud');
+    const ov = v.zone.overlook;
+    if (!ov) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'overlookHud'; wrap.after(el); }
+    const pn = NAMES[v.partner.role];
+    const ZN = { eaves: '처마', checkpoint: '검문대', market: '상점가', pump: '급수소' };
+    const row = (o) => {
+      const st = !o.vis ? (o.heard ? '어둠 · 소리' : '어둠') : o.zombie ? (o.zombie.ty === 'horde' ? '무리' : o.zombie.st === 'dormant' ? '웅크린 것' : '좀비') : '조용';
+      const say = !o.vis ? `${ZN[o.zone]} 쪽은 안 보여.${o.heard ? ' 소리는 나.' : ''}` : o.zombie ? `${ZN[o.zone]}에 ${o.zombie.ty === 'horde' ? '무리가' : '하나'} 있어.` : `${ZN[o.zone]}은 조용해.`;
+      const cls = !o.vis ? 'dark' : o.zombie ? 'hot' : '';
+      return `<button type="button" class="ov ${cls}" data-cmd='${esc(JSON.stringify({ type: 'say', text: say }))}' title="눌러서 알리기"><b>${ZN[o.zone]}</b><span>${st}</span>${o.partner ? `<i>${esc(pn)}</i>` : ''}</button>`;
+    };
+    const html = `<div class="ovh">옥상 관측 · 눌러서 알리기</div><div class="ovr">${ov.map(row).join('')}</div>`;
+    el.hidden = false;
+    if (el.innerHTML !== html) el.innerHTML = html;
   },
   // 구역 소음: 장면 위쪽 가운데 칸 게이지. 가득 차면 좀비가 몰려온다
   renderNoise(v) {

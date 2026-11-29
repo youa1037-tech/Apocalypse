@@ -2302,6 +2302,20 @@ body.danger .hud-scene .alert{top:30px}
 #prologue .ration{padding:10px 12px;border:1px solid rgba(244,245,246,.35);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);margin-bottom:6px}
 #prologue .ration .btn.inv{background:#F4F5F6 !important;color:#0B0D10 !important;box-shadow:0 0 0 2px #F4F5F6 !important}
 #prologue .ration .btn:not(.inv){background:transparent !important;color:#C9CCD0 !important;border-color:rgba(244,245,246,.45) !important;box-shadow:none !important}
+
+/* 옥상 관측판: 장면 바로 아래 가로 띠 */
+#overlookHud{margin-top:6px;padding:5px 6px 6px;background:#0B0D10;color:#F4F5F6;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);font:600 11px/1.2 ui-monospace,Menlo,Consolas,monospace}
+#overlookHud[hidden]{display:none}
+#overlookHud .ovh{font-weight:800;letter-spacing:.06em;margin:0 0 4px 4px;opacity:.85}
+#overlookHud .ovr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#overlookHud .ov{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:5px 6px;min-height:44px;background:rgba(244,245,246,.06);border:0;border-top:2px solid rgba(244,245,246,.35);color:inherit;font:inherit;text-align:left;cursor:pointer}
+#overlookHud .ov b{font-weight:800}
+#overlookHud .ov span{opacity:.85;font-weight:500}
+#overlookHud .ov i{font-style:normal;background:#F4F5F6;color:#0B0D10;padding:0 4px;font-size:10px}
+#overlookHud .ov.hot{border-top-color:#FB7185}
+#overlookHud .ov.hot span{color:#FB7185;opacity:1}
+#overlookHud .ov.dark{opacity:.5}
+#overlookHud .ov:active{background:rgba(244,245,246,.18)}
 </style>
 </head>
 <body>

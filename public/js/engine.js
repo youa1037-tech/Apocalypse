@@ -399,7 +399,27 @@ function emit(s, type, who, zone, a = {}) {
   if (MEMORABLE.has(type) && ROLES.every((r) => got[r] === 'self' || got[r] === 'same')) {
     s.shared.push({ t: s.t, type, a: { who, ...a } });
   }
+  overlookLog(s, type, zone, a, got);
   return got;
+}
+
+// ── 옥상 관측: 옥상에 있는 쪽만 바깥 구역의 움직임을 내려다본다 ─────────────
+const OVERLOOK_ZONES = ['eaves', 'checkpoint', 'market', 'pump'];
+const LIT = new Set(['checkpoint', 'pump']); // 밤에도 가로등 아래는 보인다
+const OVERLOOK_TYPES = new Set(['zAppear', 'zFollow', 'zWake', 'crowd']);
+const canSee = (s, z) => isDay(s.t) || LIT.has(z);
+function watchers(s) { return ROLES.filter((r) => { const p = s.players[r]; return p.zone === 'roof' && !p.asleep && !p.dead && !p.boarded; }); }
+function overlookLog(s, type, zone, a, got) {
+  if (!OVERLOOK_TYPES.has(type) || !OVERLOOK_ZONES.includes(zone) || !canSee(s, zone)) return;
+  for (const r of watchers(s)) if (!got[r]) log(s, r, 'see', 'overlook.' + type, { zone, from: a.from || null, ty: a.ty || null });
+}
+function overlookView(s, r) {
+  const p = s.players[r], o = s.players[other(r)];
+  if (p.zone !== 'roof' || p.asleep || p.dead) return null;
+  return OVERLOOK_ZONES.map((z) => {
+    const vis = canSee(s, z), zz = zombieIn(s, z);
+    return { zone: z, vis, zombie: vis && zz ? { ty: zz.ty || 'walker', st: zz.st } : null, heard: !vis && (s.noise[z] || 0) >= 2, noise: vis ? Math.round((s.noise[z] || 0) * 10) / 10 : null, partner: vis && o.zone === z && !o.dead && !o.boarded };
+  });
 }
 
 const WITNESSED = new Set(['replay', 'pipe', 'listen', 'hide', 'unlockDone', 'lockDone', 'diagShared', 'give']);
@@ -2380,6 +2400,7 @@ export function viewFor(s, r, sinceLog = 0) {
     zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
+    overlook: overlookView(s, r),
     streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
     door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked, hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, scratching: !!Object.values(s.zombies).find((z) => z.zone === 'roof') && s.roofDoor.locked } : null,
     gate: p.zone === 'checkpoint' || p.zone === 'dorm' ? { open: s.checkpointOpen } : null,
