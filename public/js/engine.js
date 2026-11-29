@@ -49,6 +49,20 @@ export const CFG = {
     painkiller:  { need: { reagent: 1, alcohol: 1 }, dur: 4 },
     bandage:     { need: { cloth: 1, alcohol: 1 }, dur: 3 },
   },
+  // 부위별 물림 · 골든타임 절단
+  PARTS: { larm: 0.28, rarm: 0.22, lleg: 0.15, rleg: 0.15, torso: 0.2 }, // 물린 자리(확률)
+  GOLDEN: 20,              // 물린 뒤 이만큼(게임 분) 안에 잘라 내면 감염이 멈춘다
+  AMP_DUR: 3,              // 절단에 걸리는 시간(게임 분)
+  AMP_SELF_OK: 0.6, AMP_HAND: 0.2, AMP_OTHER_OK: 0.92, // 직접 자르기 성공률 · 손 잡아 주면 + · 맡기면
+  AMP_HP: 40, AMP_HP_HAND: 15, AMP_HP_OTHER: 10,       // 체력 손실 · 손 잡아 주면 덜 · 맡기면 덜
+  AMP_SCREAM: 4, AMP_SCREAM_MUFFLED: 1,                // 비명 소음 · 입 막아 주면
+  ONEHAND_MULT: 1.4, LEG_MULT: 2.5,                    // 한 손 작업 · 한 다리 이동 배율
+  RARM_FIGHT: 0.3, LARM_FIGHT: 0.05,                   // 팔을 잃은 뒤 맞서기 승산 감소
+  SEEP_AFTER: 15,          // 소매로 덮은 상처에서 피가 배어 나오기까지(게임 분)
+  SLEEVE_PASS: 0.4,        // 덮어 둔(아직 배어 나오지 않은) 상처가 검사원 1차 시선을 지나칠 확률
+  HALLU_EVERY: [25, 55],   // 환청 간격(게임 분)
+  FROST_MAX: 8, FROST_MIN: 6,  // 서리 글씨: 최대 글자 수 · 녹기까지(게임 분)
+  CARVE_MAX: 20, CARVE_DUR: 2, // 벽 새김: 최대 글자 수 · 걸리는 시간
   PAINKILLER: 30,          // 진통제: 기력 회복량
   LAST_DUR: 1.5,           // 전환 전 마지막 선택에 걸리는 시간(게임 분) — 그 사이 곁에 있으면 붙잡을 수 있다
   STEP: 0.1,               // 내부 계산 단위(게임 분)
@@ -251,6 +265,17 @@ export const PERCEIVE = {
   zUntieSelf:   P({ self: 'self', same: 'see', glass: 'see' }),
   zBite:        P({ self: 'self', same: 'see' }),
   brewStart:    P({ self: 'self', same: 'see' }),
+  ampAsk:       P({ self: 'self', same: 'see' }),
+  ampNo:        P({ self: 'self', same: 'see' }),
+  ampStart:     P({ self: 'self', same: 'see', glass: 'see' }),
+  ampAid:       P({ self: 'self', same: 'see' }),
+  ampDone:      P({ self: 'self', same: 'see', glass: 'see', door: 'hear', near: 'hear', radio: 'hear' }),
+  ampLate:      P({ self: 'self', same: 'see' }),
+  ampFail:      P({ self: 'self', same: 'see', glass: 'see', door: 'hear', near: 'hear' }),
+  seep:         P({ same: 'see', glass: 'see' }),
+  frost:        P({ self: 'self', same: 'see', glass: 'see' }),
+  carveStart:   P({ self: 'self', same: 'see' }),
+  carve:        P({ self: 'self', same: 'see' }),
   brewDone:     P({ self: 'self', same: 'see' }),
   medicate:     P({ self: 'self', same: 'see' }),
   lastStart:    P({ self: 'self', same: 'see', glass: 'see' }),
@@ -308,7 +333,7 @@ export function createGame(seed, now, opts = {}) {
   addItem(s, 'water', { bag: 'ren' });
   addItem(s, 'radio_broken', { bag: 'akechi' });
   // 구호함
-  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food', 'muzzle', 'ties']) addItem(s, k, { box: true });
+  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food', 'muzzle', 'ties', 'saw']) addItem(s, k, { box: true });
   addItem(s, 'jug', { box: true }, { data: { left: 0 } }); // 빈 물통 하나
   // 상점가: 한정된 물자. 뒤질수록(각자 탐색 횟수) 더 깊이 있는 게 나온다
   for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['food', 2], ['battery', 3], ['water', 3], ['food', 3], ['bandage', 4], ['food', 4]]) {
@@ -462,6 +487,19 @@ const boxItems = (s) => Object.values(s.items).filter((i) => i.loc.box);
 const sillItems = (s) => Object.values(s.items).filter((i) => i.loc.sill);
 const zombieIn = (s, z) => Object.values(s.zombies).find((zb) => zb.zone === z);
 // 입마개를 쓰고 손목이 묶인 몸: 달려들지 않고 묶은 사람을 따라다닌다
+const ARMS = ['larm', 'rarm'], LEGS = ['lleg', 'rleg'];
+const lostOf = (p) => p.lost || [];
+const armLost = (p) => lostOf(p).some((x) => ARMS.includes(x));
+const legsLost = (p) => lostOf(p).filter((x) => LEGS.includes(x)).length;
+const HANDWORK = new Set(['search', 'lock', 'unlock', 'fill', 'build', 'brew', 'bandage', 'reinforce', 'fixRadio', 'pipe', 'sign', 'carve', 'diagnose', 'inject']);
+const BLADES = ['saw', 'knife'];
+const BINDS = ['bandage', 'cloth'];
+// 지금 잘라 낼 수 있는 물림인가(골든타임 안, 자를 수 있는 자리)
+export function ampable(s, p) {
+  const b = p.bite;
+  return !!(b && b.part && b.part !== 'torso' && !lostOf(p).includes(b.part) && s.t - b.t <= CFG.GOLDEN);
+}
+const findKind = (s, rs, kinds) => { for (const k of kinds) for (const r of rs) { const it = bagOf(s, r).find((i) => i.kind === k); if (it) return it; } return null; };
 const tame = (z) => !!(z && z.of && z.muzzled && z.tiedTo);
 const bodyOf = (s, r) => Object.values(s.zombies).find((x) => x.of === r) || null;
 // 조제대 재료: 가방 + (약국이면) 약국 바닥에 드러난 것
@@ -491,7 +529,7 @@ function passBlockReason(s, p, to) {
   if (pair === 'dorm-roof' && s.roofDoor.locked) return 'locked';
   return null;
 }
-function selfMobile(p) { return !p.restricted && !p.exhausted && !p.down; }
+function selfMobile(p) { return !p.restricted && !p.exhausted && !p.down && legsLost(p) < 2; }
 
 function itemReachable(s, r, it) {
   const p = s.players[r];
@@ -507,6 +545,9 @@ function startTask(s, r, kind, dur, data = {}, opts = {}) {
   if (p.blocking) releaseBlock(s, r);
   if (p.asleep) p.asleep = false;
   const z = zombieIn(s, p.zone);
+  // 후유증: 팔을 잃으면 손일이 느리고, 다리를 잃으면 부축 없이는 걸음이 느리다
+  if (HANDWORK.has(kind) && armLost(p)) dur *= CFG.ONEHAND_MULT * (lostOf(p).filter((x) => ARMS.includes(x)).length > 1 ? 1.4 : 1);
+  if ((kind === 'move' || kind === 'retreat') && legsLost(p) && !p.supportedBy) dur *= CFG.LEG_MULT;
   p.task = { kind, dur, prog: 0, data, paused: false, blockedBy: null, interruptible: !!opts.interruptible, contested: false };
   // 달려듦 예고 중에 하던 일을 새로 시작하면 위험을 감수한 것으로 본다
   if (z && z.st === 'warn' && !['retreat', 'move', 'fight', 'push'].includes(kind)) { p.stance = 'persist'; p.autoGuard = false; }
@@ -567,6 +608,7 @@ function step(s, d) {
   for (const r of ROLES) stepPlayer(s, r, d);
   for (const z of Object.values(s.zombies)) stepZombie(s, z, d);
   stepNoise(s, d);
+  if (s.frost && s.t >= s.frost.until) { const fz = s.frost; s.frost = null; for (const q of ROLES) { const pq = s.players[q]; if (!pq.dead && (pq.zone === 'eaves' || pq.zone === 'dorm')) log(s, q, 'see', 'frostGone', { text: fz.text }); } }
   // 같은 방/창 너머면 '마지막으로 본 곳' 갱신
   for (const r of ROLES) {
     const p = s.players[r], o = s.players[other(r)];
@@ -898,6 +940,26 @@ function stepPlayer(s, r, d) {
   }
   // 출혈
   if (p.bleed) { p.hp = Math.max(0, p.hp - CFG.BLEED_RATE * d); if (p.hp <= 0 && !p.down) { p.down = true; } }
+  // 덮어 둔 상처에서 피가 배어 나온다 — 곁에 있는 상대 눈에 띈다
+  if (p.bite && p.sleeveDown && p.bleed && !p.seeped) {
+    if (p.seepAt == null) p.seepAt = s.t + CFG.SEEP_AFTER;
+    else if (s.t >= p.seepAt) { p.seeped = true; emit(s, 'seep', r, p.zone, { part: p.bite.part }); }
+  }
+  // 골든타임이 지나면 잘라 달라는 부탁도 거둬진다
+  if (s.ampAsk && s.ampAsk.who === r && (!ampable(s, p) || o.zone !== p.zone)) s.ampAsk = null;
+  // 환청·헛것 — 열이 오르거나 얼어붙으면 내 화면에만 끼어든다
+  const hot = (p.bite && p.bite.stage >= 1 && !p.bite.suppressed) || p.cold >= 60;
+  if (hot) {
+    if (p.halluAt == null) p.halluAt = s.t + CFG.HALLU_EVERY[0] + rng(s) * (CFG.HALLU_EVERY[1] - CFG.HALLU_EVERY[0]);
+    else if (s.t >= p.halluAt) {
+      p.halluAt = null;
+      const pool = ['hallu.pa', 'hallu.pa2', 'hallu.knock', 'hallu.name'];
+      if (!o.dead) pool.push('hallu.radio');
+      if (p.cold >= 60) pool.push('hallu.warm');
+      const k = pickOne(s, pool);
+      log(s, r, { 'hallu.pa': 'pa', 'hallu.pa2': 'pa', 'hallu.radio': 'radio', 'hallu.knock': 'hear', 'hallu.name': 'hear' }[k] || 'self', k, { who: o.role, zone: p.zone });
+    }
+  } else p.halluAt = null;
   // 휴식·망보기
   const t = p.task;
   if (t && t.kind === 'rest') {
@@ -1051,7 +1113,9 @@ export function fightWin(s, r, z) {
   if (z.st === 'stun') w += CFG.FIGHT_STUN;
   if (z.st === 'dormant') w += CFG.SLEEPER_AMBUSH;
   if (z.ty === 'horde') w -= CFG.HORDE_FIGHT;
-  { const wp = weaponOf(s, r, 'fight'); if (wp) w += CFG.WEAPONS[wp.kind].fight; }
+  if (lostOf(p).includes('rarm')) w -= CFG.RARM_FIGHT; // 오른팔을 잃으면 무기도 제대로 못 쥔다
+  else { const wp = weaponOf(s, r, 'fight'); if (wp) w += CFG.WEAPONS[wp.kind].fight; }
+  if (lostOf(p).includes('larm')) w -= CFG.LARM_FIGHT;
   if (o.zone === p.zone && !o.dead && o.task && o.task.kind === 'fight') w += CFG.FIGHT_PAIR;
   if (p.stamina < 30) w -= CFG.LOWSTAM;
   if (!isDay(s.t) && ZONES[p.zone].outside && !hasKind(s, r, 'light')) w -= CFG.FIGHT_DARK;
@@ -1064,14 +1128,18 @@ function wound(s, target, z, prob, dmgGraze = 15) {
   if (z.muzzled) prob = 0; // 입마개: 물 수 없다
   if (rng(s) < prob && !target.bite) {
     const prog = s.biteMode === 'prog' ? true : s.biteMode === 'non' ? false : rng(s) < 0.5;
+    const parts = Object.entries(CFG.PARTS).filter(([k]) => !lostOf(target).includes(k));
+    let roll = rng(s) * parts.reduce((n, [, w]) => n + w, 0), part = 'torso';
+    for (const [k, w] of parts) { if ((roll -= w) <= 0) { part = k; break; } }
     target.bite = {
-      t: s.t, prog, suppressed: false, stage: 0, known: false, penalty: false,
+      t: s.t, part, prog, suppressed: false, stage: 0, known: false, penalty: false,
       symptomAt: s.t + CFG.SYMPTOM_AFTER, restrictAt: s.t + CFG.SYMPTOM_AFTER + CFG.RESTRICT_AFTER,
     };
     target.hp = Math.max(0, target.hp - 10);
     target.sleeveDown = false;
     target.bleed = true;
-    emit(s, 'bite', target.role, z.zone, { zo: z.zo, of: z.of, dmg: 10 });
+    target.seepAt = null; target.seeped = false;
+    emit(s, 'bite', target.role, z.zone, { zo: z.zo, of: z.of, dmg: 10, part });
   } else {
     target.hp = Math.max(0, target.hp - dmgGraze);
     target.scratchUntil = s.t + 120;
@@ -1155,6 +1223,7 @@ function complete(s, r, t) {
         }
         else if ((to === 'market' || to === 'pump') && rng(s) < (isDay(s.t) ? (to === 'pump' ? 0.15 : 0.25) : 0.8)) spawnZombie(s, to);
       }
+      { const cv = (s.carvings || {})[to]; if (cv && cv.length && s.flags.lost && s.flags.lost.who !== r) { const mine = cv.filter((c) => c.by === s.flags.lost.who); if (mine.length) log(s, r, 'see', 'carveSeen', { text: mine[mine.length - 1].text, by: mine[mine.length - 1].by, day: mine[mine.length - 1].day }); } }
       if (to === 'pharmacy' && !t.data.route && rng(s) < (isDay(s.t) ? 0.2 : 0.7)) spawnZombie(s, to);
       if (carried) { s.players[carried].zone = to; log(s, carried, 'self', 'carried.self', { zone: to, who: r }); }
       if (ledBody) {
@@ -1221,8 +1290,11 @@ function complete(s, r, t) {
     case 'inspect':
       if (!s.checkpointOpen) return;
       spend(p, CFG.COST.inspect);
-      if (p.bite) emit(s, 'inspectFail', r, p.zone, {});
-      else { p.passed = true; emit(s, 'inspectPass', r, p.zone, {}); }
+      if (p.bite && !(p.sleeveDown && !p.seeped && !p.inspSlip && rng(s) < CFG.SLEEVE_PASS)) emit(s, 'inspectFail', r, p.zone, { part: p.bite.part });
+      else {
+        if (p.bite) { p.inspSlip = true; s.flags.slipped = s.flags.slipped || {}; s.flags.slipped[r] = true; }
+        p.passed = true; emit(s, 'inspectPass', r, p.zone, { slip: !!p.bite, lost: lostOf(p).slice() });
+      }
       break;
     case 'sign':
       if (!s.checkpointOpen) return;
@@ -1349,6 +1421,36 @@ function complete(s, r, t) {
       if (p.exhausted && p.stamina >= 25) p.exhausted = false;
       emit(s, 'medicate', r, p.zone, {});
       break;
+    case 'amputate': {
+      const sub = s.players[t.data.subject], self = t.data.subject === r;
+      if (sub.dead || sub.zone !== p.zone || !sub.bite || sub.bite.part !== t.data.part) return;
+      const bind = findKind(s, self ? [r] : [r, sub.role], BINDS);
+      if (bind) delete s.items[bind.id];
+      const hand = !!t.data.hand, mouth = !!t.data.mouth;
+      const late = s.t - sub.bite.t > CFG.GOLDEN;
+      const ok = rng(s) < (self ? CFG.AMP_SELF_OK + (hand ? CFG.AMP_HAND : 0) : CFG.AMP_OTHER_OK);
+      const loss = CFG.AMP_HP - (hand ? CFG.AMP_HP_HAND : 0) - (self ? 0 : CFG.AMP_HP_OTHER);
+      sub.hp = Math.max(0, sub.hp - loss); sub.bleed = true;
+      if (sub.hp <= 0) sub.down = true;
+      addNoise(s, p.zone, mouth ? CFG.AMP_SCREAM_MUFFLED : CFG.AMP_SCREAM);
+      const a = { to: sub.role, part: t.data.part, self, hand, mouth, alone: self && !hand && !mouth };
+      if (!ok) { emit(s, 'ampFail', r, p.zone, a); break; }
+      sub.lost = [...lostOf(sub), t.data.part];
+      sub.sleeveDown = false; sub.seepAt = null; sub.seeped = false;
+      if (sub.supportedBy == null && legsLost(sub) && sub.task && (sub.task.kind === 'move' || sub.task.kind === 'retreat')) sub.task = null;
+      s.flags.amps = [...(s.flags.amps || []), { who: sub.role, by: r, part: t.data.part, day: dayOf(s.t), late }];
+      if (late) { emit(s, 'ampLate', r, p.zone, a); break; }
+      sub.bite = null; sub.restricted = false;
+      emit(s, 'ampDone', r, p.zone, a);
+      feat(s, 'amputate', { who: r, to: sub.role, part: t.data.part, self });
+      break;
+    }
+    case 'carve': {
+      const zc = (s.carvings = s.carvings || {});
+      (zc[p.zone] = zc[p.zone] || []).push({ text: t.data.text, by: r, day: dayOf(s.t), t: s.t });
+      emit(s, 'carve', r, p.zone, { text: t.data.text });
+      break;
+    }
     case 'lastChoice':
       if (!p.bite || p.dead) return;
       kill(s, r, 'self');
@@ -1409,7 +1511,7 @@ function complete(s, r, t) {
     }
     case 'board':
       if (!s.busHere) return;
-      if (p.bite) { s.flags = s.flags || {}; s.flags['boardFail_' + r] = true; emit(s, 'boardFail', r, p.zone, {}); break; }
+      if (p.bite) { s.flags = s.flags || {}; s.flags['boardFail_' + r] = true; emit(s, 'boardFail', r, p.zone, { part: p.bite.part }); break; }
       if (ROLES.filter((q) => s.players[q].boarded).length >= (s.busSeats || 2)) { emit(s, 'busFull', r, p.zone, {}); break; }
       p.boarded = true; p.task = null;
       emit(s, 'board', r, p.zone, {});
@@ -1428,10 +1530,10 @@ function complete(s, r, t) {
       break;
     }
     case 'sleeve':
-      p.sleeveDown = true; emit(s, 'sleeve', r, p.zone, {});
+      p.sleeveDown = true; emit(s, 'sleeve', r, p.zone, { part: p.bite && p.bite.part });
       break;
     case 'showWound':
-      p.sleeveDown = false; emit(s, 'showWound', r, p.zone, {});
+      p.sleeveDown = false; emit(s, 'showWound', r, p.zone, { part: p.bite && p.bite.part, lost: lostOf(p).slice() });
       break;
   }
 }
@@ -1646,6 +1748,75 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'brewStart', r, p.zone, { item: cmd.id });
       return OK;
     }
+    // 골든타임 절단: 직접 자르기 / 상대에게 맡기기(상대가 받아들여야 한다)
+    case 'amputate': {
+      if (cmd.who === 'other') {
+        if (!s.ampAsk || s.ampAsk.who !== o.role) return ERR('notAsked');
+        if (o.zone !== p.zone || o.dead) return ERR('notHere');
+        if (!ampable(s, o)) { s.ampAsk = null; return ERR('tooLate'); }
+        if (p.tied || !selfMobile(p)) return ERR('immobile');
+        const blade = findKind(s, [r, o.role], BLADES), bind = findKind(s, [r, o.role], BINDS);
+        if (!blade) return ERR('needBlade');
+        if (!bind) return ERR('needBind');
+        s.ampAsk = null;
+        if (o.task && o.task.kind !== 'tug') o.task = null;
+        startTask(s, r, 'amputate', CFG.AMP_DUR, { subject: o.role, part: o.bite.part, blade: blade.kind });
+        emit(s, 'ampStart', r, p.zone, { to: o.role, part: o.bite.part, blade: blade.kind });
+        return OK;
+      }
+      if (!p.bite) return ERR('noWound');
+      if (!ampable(s, p)) return ERR(p.bite.part === 'torso' ? 'cantCut' : 'tooLate');
+      const blade = findKind(s, [r], BLADES), bind = findKind(s, [r], BINDS);
+      if (!blade) return ERR('needBlade');
+      if (!bind) return ERR('needBind');
+      if (lostOf(p).length && armLost(p) && ARMS.includes(p.bite.part)) return ERR('cantCut'); // 남은 한 팔은 스스로 못 자른다
+      startTask(s, r, 'amputate', CFG.AMP_DUR, { subject: r, part: p.bite.part, blade: blade.kind }, { interruptible: true });
+      emit(s, 'ampStart', r, p.zone, { part: p.bite.part, blade: blade.kind, self: true });
+      return OK;
+    }
+    case 'askAmputate': {
+      if (!p.bite) return ERR('noWound');
+      if (!ampable(s, p)) return ERR(p.bite.part === 'torso' ? 'cantCut' : 'tooLate');
+      if (o.zone !== p.zone || o.dead || o.boarded) return ERR('notHere');
+      s.ampAsk = { who: r, t: s.t };
+      emit(s, 'ampAsk', r, p.zone, { to: o.role, part: p.bite.part });
+      return OK;
+    }
+    case 'ampRefuse': {
+      if (!s.ampAsk) return ERR('notAsked');
+      const asker = s.ampAsk.who; s.ampAsk = null;
+      emit(s, 'ampNo', r, p.zone, { to: asker, mine: asker === r });
+      return OK;
+    }
+    // 곁 지키기: 상대가 직접 자르는 동안 손을 잡거나 입을 막아 준다
+    case 'aid': {
+      const t = o.task;
+      if (!t || t.kind !== 'amputate' || t.data.subject !== o.role || o.zone !== p.zone) return ERR('notNow');
+      const k = cmd.kind === 'mouth' ? 'mouth' : 'hand';
+      if (t.data[k]) return ERR('already');
+      t.data[k] = r;
+      emit(s, 'ampAid', r, p.zone, { to: o.role, kind: k });
+      return OK;
+    }
+    // 서리 낀 창에 짧게 쓰기 — 유리 너머(처마 ↔ 숙직실)에서 보이고, 몇 분 뒤 녹는다
+    case 'frost': {
+      if (p.zone !== 'eaves' && p.zone !== 'dorm') return ERR('notHere');
+      if (s.built && s.built.boards) return ERR('noSill');
+      const text = String(cmd.text || '').replace(/\s+/g, ' ').trim().slice(0, CFG.FROST_MAX);
+      if (!text) return ERR('bad');
+      s.frost = { text, by: r, side: p.zone, until: s.t + CFG.FROST_MIN };
+      emit(s, 'frost', r, p.zone, { text });
+      return OK;
+    }
+    // 벽에 짧은 한 줄 새기기 — 숙직실 벽 · 배수관 옆. 오래 남는다
+    case 'carve': {
+      if (p.zone !== 'dorm' && p.zone !== 'eaves') return ERR('notHere');
+      const text = String(cmd.text || '').replace(/\s+/g, ' ').trim().slice(0, CFG.CARVE_MAX);
+      if (!text) return ERR('bad');
+      startTask(s, r, 'carve', CFG.CARVE_DUR, { text });
+      emit(s, 'carveStart', r, p.zone, {});
+      return OK;
+    }
     // 전환되기 전에 스스로 마지막을 고른다 — 곁에 있으면 붙잡아 막을 수 있다(되돌릴 수 없음)
     case 'lastChoice': {
       if (!p.bite || p.bite.stage < 1 || p.bite.suppressed) return ERR('notNow');
@@ -1782,7 +1953,7 @@ export function applyCommand(s, r, cmd, now) {
     case 'support':
       if (p.supporting) { s.players[p.supporting].supportedBy = null; p.supporting = null; return OK; }
       if (o.zone !== p.zone) return ERR('notHere');
-      if (selfMobile(o)) return ERR('notNeeded');
+      if (selfMobile(o) && !legsLost(o)) return ERR('notNeeded');
       if (!selfMobile(p)) return ERR('immobile');
       p.supporting = o.role; o.supportedBy = r;
       emit(s, 'support', r, p.zone, { to: o.role });
@@ -2264,7 +2435,7 @@ function resolveOffer(s, yes, how) {
     delete s.items[band.id];
     b.hp = Math.min(100, b.hp + 30); b.bleed = false; if (b.hp > 0) b.down = false;
     emit(s, 'care', of.from, a.zone, { to: of.to });
-    if (b.bite) { b.sleeveDown = false; s.flags['biteSeen_' + of.to] = true; log(s, of.from, 'see', 'careBite.self', { to: of.to }); log(s, of.to, 'self', 'careSeen.self', { who: of.from }); }
+    if (b.bite) { b.sleeveDown = false; s.flags['biteSeen_' + of.to] = true; log(s, of.from, 'see', 'careBite.self', { to: of.to, part: b.bite.part }); log(s, of.to, 'self', 'careSeen.self', { who: of.from }); }
   } else if (of.kind === 'lean') {
     for (const [p, q] of [[a, b], [b, a]]) { p.task = { kind: 'rest', dur: Infinity, prog: 0, data: {}, paused: false, blockedBy: null }; p.asleep = p.zone === 'dorm'; p.lean = q.role; }
     emit(s, 'lean', of.from, a.zone, { to: of.to });
@@ -2296,10 +2467,11 @@ function turn(s, r) {
   if (s.phase === 'morning') s.phase = 'play';
 }
 // 상태 꼬리표
-const SEEN_STATUS = new Set(['bleed', 'tremor', 'exhausted', 'frozen', 'heavy', 'down', 'scratch']);
+const SEEN_STATUS = new Set(['bleed', 'tremor', 'exhausted', 'frozen', 'heavy', 'down', 'scratch', 'lost_larm', 'lost_rarm', 'lost_lleg', 'lost_rleg']);
 export function statusOf(s, p) {
   const out = [];
   const b = p.bite;
+  for (const x of lostOf(p)) out.push('lost_' + x);
   if (p.down) out.push('down');
   if (p.bleed) out.push('bleed');
   if (p.scratchUntil && s.t < p.scratchUntil) out.push('scratch');
@@ -2319,6 +2491,7 @@ function diffStatus(s, r) {
   p.frozenOn = now.includes('frozen');
   const prev = p.statusPrev || [];
   for (const k of now) if (!prev.includes(k)) {
+    if (k.startsWith('lost_')) continue; // 절단 문장이 따로 있다
     log(s, r, 'status', 'statusOn', { who: r, st: k });
     if (SEEN_STATUS.has(k) && o.zone === p.zone && !o.asleep && !o.dead) log(s, o.role, 'status', 'statusSeen', { who: r, st: k });
   }
@@ -2341,7 +2514,7 @@ function kill(s, r, cause) {
   log(s, r, 'self', 'ghostStart.self', {});
 }
 const jugOf = (s, r) => bagOf(s, r).find((i) => i.kind === 'jug');
-export const isHeavy = (s, r) => { const j = jugOf(s, r); return !!(j && j.data.left >= CFG.HEAVY); };
+export const isHeavy = (s, r) => { const j = jugOf(s, r); return !!(j && (j.data.left >= CFG.HEAVY || (j.data.left > 0 && armLost(s.players[r])))); };
 export const bagLoad = (s, r) => bagOf(s, r).reduce((n, i) => n + sizeOf(i), 0);
 
 // ── 아침 점검 ───────────────────────────────────────────────
@@ -2530,6 +2703,8 @@ export function viewFor(s, r, sinceLog = 0) {
     id: p.zone,
     exits: ZONES[p.zone].exits.map((to) => ({ to, why: passBlockReason(s, p, to), far: isFar(p.zone, to) })),
     floor: itemsAt(s, p.zone).filter((i) => i.found || i.hiddenBy === r).map((i) => ({ ...itemView(s, i, r), hid: !i.found })),
+    frost: s.frost && (p.zone === 'eaves' || p.zone === 'dorm') ? { text: s.frost.text, mine: s.frost.by === r, side: s.frost.side, left: Math.max(0, s.frost.until - s.t) } : null,
+    carvings: ((s.carvings || {})[p.zone] || []).map((c) => ({ text: c.text, by: c.by, day: c.day })),
     box: p.zone === 'dorm' ? boxItems(s).map((i) => itemView(s, i, r)) : null,
     sill: ZONES[p.zone].sill && !s.base.boards ? sillItems(s).map((i) => itemView(s, i, r)) : null,
     zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, muzzled: !!zb.muzzled, tiedTo: zb.tiedTo || null, tame: tame(zb), hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
@@ -2551,7 +2726,14 @@ export function viewFor(s, r, sinceLog = 0) {
     if (rel === 'same') {
       partner.task = o.task ? { kind: o.task.kind, to: o.task.data ? o.task.data.to || null : null, interruptible: o.task.interruptible && !o.task.contested && !o.task.blockedBy, blockedByMe: o.task.blockedBy === r, prog: isFinite(o.task.dur) ? Math.min(1, o.task.prog / o.task.dur) : null } : null;
       partner.tired = o.stamina < 35 || (o.bite && o.bite.stage >= 1 && (!o.bite.suppressed || o.bite.penalty));
-      partner.blood = !!(o.bite && !o.sleeveDown);
+      partner.blood = !!(o.bite && (!o.sleeveDown || o.seeped));
+      partner.seeped = !!(o.bite && o.sleeveDown && o.seeped);
+      partner.limbs = lostOf(o).slice();
+      partner.legLost = legsLost(o) > 0;
+      if (o.task && o.task.kind === 'amputate' && o.task.data.subject === o.role) partner.task.aid = { hand: !!o.task.data.hand, mouth: !!o.task.data.mouth };
+      if (s.ampAsk && s.ampAsk.who === o.role && ampable(s, o)) {
+        partner.ampAsk = { part: o.bite.part, left: Math.max(0, CFG.GOLDEN - (s.t - o.bite.t)), blade: !!findKind(s, [r, o.role], BLADES), bind: !!findKind(s, [r, o.role], BINDS) };
+      }
       partner.supportedByMe = o.supportedBy === r;
       partner.stance = o.stance;
       partner.heavy = isHeavy(s, o.role);
@@ -2568,7 +2750,7 @@ export function viewFor(s, r, sinceLog = 0) {
     }
   }
   const bite = p.bite ? {
-    t: p.bite.t, known: p.bite.known, prog: p.bite.known ? p.bite.prog : null, suppressed: p.bite.suppressed,
+    t: p.bite.t, part: p.bite.part, known: p.bite.known, prog: p.bite.known ? p.bite.prog : null, suppressed: p.bite.suppressed, seeped: !!p.seeped,
     stage: p.bite.stage, next: p.bite.known && p.bite.prog && !p.bite.suppressed ? (p.bite.stage < 1 ? p.bite.symptomAt : p.bite.stage < 2 ? p.bite.restrictAt : null) : null,
   } : null;
   const me = {
@@ -2580,6 +2762,8 @@ export function viewFor(s, r, sinceLog = 0) {
     searched: p.searches[p.zone] || 0, listened: p.listened, pipe: p.pipe, skipVote: p.skipVote,
     status: statusOf(s, p), turned: !!p.turned, lastScene: null,
     canLast: !!(p.bite && p.bite.stage >= 1 && !p.bite.suppressed),
+    limbs: lostOf(p).slice(),
+    amp: p.bite ? { part: p.bite.part, ok: ampable(s, p), left: Math.max(0, CFG.GOLDEN - (s.t - p.bite.t)), blade: !!findKind(s, [r], BLADES), bind: !!findKind(s, [r], BINDS), asked: !!(s.ampAsk && s.ampAsk.who === r), selfBlocked: armLost(p) && ARMS.includes(p.bite.part) } : null,
     brew: p.zone === 'pharmacy' ? (() => { const pool = brewPool(s, r); return Object.entries(CFG.BREW).map(([id, B]) => ({ id, dur: B.dur, ok: brewReady(s, r, id), need: Object.entries(B.need).map(([k, n]) => ({ k, n, have: pool.filter((i) => i.kind === k).length })) })); })() : null,
     canMuzzle: !!muzzleItem(s, r), hasTies: !!hasKind(s, r, 'ties'),
     ghost: p.ghost ? { left: p.ghost.left, max: CFG.GHOST_SIGNALS } : null,
