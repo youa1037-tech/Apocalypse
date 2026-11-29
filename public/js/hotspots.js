@@ -11,7 +11,7 @@ const ZONE_SPOTS = {
     const exit = (to) => v.zone.exits.find((e) => e.to === to);
     // 배수관 — 오는 길에 본 그 자리
     out.push({
-      id: 'pipe', x: 166, y: 17, w: 17, h: 79, label: m.pipe ? '배수관 · 확인함' : '배수관 뒤 확인',
+      id: 'pipe', x: 166, y: 17, w: 17, h: 79, label: m.pipe ? '배수관 ✓' : '배수관',
       cmd: m.pipe ? null : { type: 'pipe' }, off: !!m.pipe, hot: !m.pipe && m.role === 'ren',
     });
     // 숙직실 창 — 두드리기

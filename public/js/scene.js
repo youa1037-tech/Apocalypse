@@ -3,7 +3,7 @@ export const W = 192, H = 120;
 export const BG_IMAGES = {}; // 예: { eaves: 'img/eaves.png' } — 있으면 그 그림을 배경으로 씀
 
 // 1비트 흑백 도트
-export const B = '#000', Wt = '#fff';
+export const B = '#000000', Wt = '#FFFFFF';
 let cache = {};
 
 function rand(seed) { let x = seed; return () => ((x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); }
@@ -47,29 +47,29 @@ function skyline(g, baseY, seed, lit = 0.12) {
 // ── 구역 배경: 겨울 도트(사용자 시안 「인게임 도트 맵 배경 6종」) ──
 // Shared clean winter pixel palette (exact vibe of the first mockup)
 const C = {
-  sky: '#070C15',
-  skyDusk: '#0B1322',
-  star: 'rgba(203, 224, 248, 0.55)',
-  city: '#0F1829',
-  cityRim: '#22324F',
-  wall: '#182235',
-  wallDark: '#101827',
-  wallHi: '#273754',
-  roof: '#0B111E',
-  snow: '#DCEBFA',
-  snowShade: '#94B2D6',
-  ice: '#93C5FD',
-  warm: '#FDE68A',
-  warmDim: 'rgba(253, 230, 138, 0.22)',
-  warmSoft: 'rgba(253, 230, 138, 0.12)',
-  red: '#FB7185',
-  redDim: '#9F1239',
-  metal: '#475569',
-  metalHi: '#94A3B8',
-  black: '#05080F',
-  stripeY: '#EAB308',
-  stripeR: '#E11D48',
-  teal: '#5EEAD4',
+  sky: '#0D0E0F',
+  skyDusk: '#151618',
+  star: 'rgba(223,225,228,0.55)',
+  city: '#1A1C1E',
+  cityRim: '#36383B',
+  wall: '#252628',
+  wallDark: '#1A1B1D',
+  wallHi: '#3B3D40',
+  roof: '#131416',
+  snow: '#EAEBEC',
+  snowShade: '#B1B4B9',
+  ice: '#C4C7CC',
+  warm: '#E0D5A7',
+  warmDim: 'rgba(224,213,167,0.22)',
+  warmSoft: 'rgba(224,213,167,0.12)',
+  red: '#E88493',
+  redDim: '#8B2642',
+  metal: '#56585A',
+  metalHi: '#A4A6A8',
+  black: '#090A0B',
+  stripeY: '#B29640',
+  stripeR: '#C63857',
+  teal: '#9EA3AA',
 };
 
 function starsC(g, n, maxY, seed) {
@@ -85,7 +85,7 @@ function skylineC(g, baseY, seed, lit = 0.08) {
     R(g, x, baseY - h, w, 1, C.cityRim);
     for (let yy = baseY - h + 4; yy < baseY - 3; yy += 5)
       for (let xx = x + 3; xx < x + w - 3; xx += 4)
-        if (r() < lit) R(g, xx, yy, 1, 2, 'rgba(253,230,138,0.45)');
+        if (r() < lit) R(g, xx, yy, 1, 2, 'rgba(224,213,167,0.45)');
     x += w + 2 + r() * 3;
   }
 }
@@ -105,7 +105,7 @@ function bgEaves(g, ts) {
   // 따뜻한 숙직실 창문
   R(g, 112, 33, 48, 34, C.roof);
   const glow = 0.85 + Math.sin(ts / 900) * 0.06;
-  R(g, 114, 35, 44, 30, `rgba(253, 230, 138, ${glow})`);
+  R(g, 114, 35, 44, 30, `rgba(224,213,167,${glow})`);
   R(g, 135, 35, 2, 30, C.roof);
   R(g, 114, 49, 44, 2, C.roof);
   // 창틀 + 작은 무전기 + 빨간 불빛
@@ -120,7 +120,7 @@ function bgEaves(g, ts) {
   // 눈 덮인 바닥 + 창문 빛 반사
   R(g, 0, 96, W, 24, C.snow);
   R(g, 0, 96, W, 2, C.snowShade);
-  R(g, 104, 98, 56, 8, 'rgba(253, 230, 138, 0.28)');
+  R(g, 104, 98, 56, 8, 'rgba(224,213,167,0.28)');
 }
 
 // 2. 검문대 (checkpoint)
@@ -161,19 +161,19 @@ function bgCheckpoint(g, ts) {
   // 눈 덮인 바닥
   R(g, 0, 96, W, 24, C.snow);
   R(g, 0, 96, W, 2, C.snowShade);
-  R(g, 8, 98, 42, 9, 'rgba(253, 230, 138, 0.22)');
+  R(g, 8, 98, 42, 9, 'rgba(224,213,167,0.22)');
 }
 
 // 3. 숙직실 (dorm)
 function bgDorm(g, ts) {
   // 어두운 실내 벽과 바닥
-  R(g, 0, 0, W, 82, '#161D2B');
-  R(g, 0, 82, W, 38, '#1E2738');
-  R(g, 0, 81, W, 2, '#0B101A');
+  R(g, 0, 0, W, 82, '#1F2022');
+  R(g, 0, 82, W, 38, '#292B2D');
+  R(g, 0, 81, W, 2, '#121213');
   // 천장 형광등(은은한 따뜻한 빛)
   R(g, 74, 6, 44, 3, C.metal);
-  R(g, 78, 9, 36, 2, 'rgba(253, 230, 138, 0.75)');
-  R(g, 40, 11, 112, 70, 'rgba(253, 230, 138, 0.05)');
+  R(g, 78, 9, 36, 2, 'rgba(224,213,167,0.75)');
+  R(g, 40, 11, 112, 70, 'rgba(224,213,167,0.05)');
   // 왼쪽 바깥 창문 (눈 내리는 밤하늘)
   R(g, 10, 18, 36, 36, C.roof);
   R(g, 12, 20, 32, 32, C.sky);
@@ -183,7 +183,7 @@ function bgDorm(g, ts) {
   R(g, 8, 54, 40, 3, C.metalHi);
   // 작은 난로
   R(g, 16, 67, 14, 15, C.metal);
-  R(g, 18, 70, 10, 8, '#F59E0B');
+  R(g, 18, 70, 10, 8, '#BB8F45');
   R(g, 19, 71, 8, 6, C.warm);
   // 이층 침대
   R(g, 56, 28, 2, 56, C.metalHi);
@@ -191,7 +191,7 @@ function bgDorm(g, ts) {
   for (const by of [44, 68]) {
     R(g, 56, by, 50, 4, C.metal);
     R(g, 58, by - 3, 12, 3, C.snow); // 베개
-    R(g, 72, by - 2, 30, 3, '#64748B'); // 이불
+    R(g, 72, by - 2, 30, 3, '#75777A'); // 이불
   }
   // 벽 수신기 + 깜빡이는 LED
   R(g, 116, 24, 24, 14, C.wallDark);
@@ -210,7 +210,7 @@ function bgDorm(g, ts) {
   R(g, 152, 20, 30, 62, C.roof);
   R(g, 154, 22, 26, 58, C.wallHi);
   R(g, 174, 50, 3, 4, C.snow); // 걸쇠
-  R(g, 158, 12, 18, 5, 'rgba(94, 234, 212, 0.55)'); // 비상구 표시등
+  R(g, 158, 12, 18, 5, 'rgba(158,163,170,0.55)'); // 비상구 표시등
 }
 
 // 4. 비상계단과 옥상 (roof)
@@ -249,8 +249,8 @@ function bgMarket(g, ts) {
   R(g, 0, 0, W, H, C.skyDusk);
   starsC(g, 16, 22, 51);
   // 전선
-  line(g, 0, 12, 192, 16, '#1E293B');
-  line(g, 0, 18, 192, 14, '#1E293B');
+  line(g, 0, 12, 192, 16, '#2B2C2E');
+  line(g, 0, 18, 192, 14, '#2B2C2E');
   // 가게 4채 (편의점·약국 등)
   const signs = [C.ice, C.warm, C.teal, C.metalHi];
   for (let i = 0; i < 4; i++) {
@@ -270,9 +270,9 @@ function bgMarket(g, ts) {
   R(g, 108, 86, 34, 14, C.wallHi);
   R(g, 110, 88, 30, 10, C.roof);
   const flick = (Math.floor(ts / 320) % 5 === 0) ? 0.35 : 0.75;
-  R(g, 113, 90, 22, 6, `rgba(94, 234, 212, ${flick})`);
+  R(g, 113, 90, 22, 6, `rgba(158,163,170,${flick})`);
   // 바닥 눈 + 깨진 유리 조각
-  R(g, 0, 96, W, 24, '#1E293B');
+  R(g, 0, 96, W, 24, '#2B2C2E');
   R(g, 0, 96, W, 3, C.snow);
   R(g, 10, 102, 46, 6, C.snow);
   R(g, 134, 105, 50, 7, C.snow);
@@ -298,7 +298,7 @@ function bgPump(g) {
   // 작은 공원 가로등
   R(g, 34, 34, 2, 60, C.metalHi);
   R(g, 32, 31, 6, 4, C.snow);
-  R(g, 20, 35, 30, 58, 'rgba(165, 216, 255, 0.08)');
+  R(g, 20, 35, 30, 58, 'rgba(207,209,213,0.08)');
   // 비상 급수 펌프
   R(g, 92, 60, 10, 34, C.metal);
   R(g, 94, 60, 2, 34, C.metalHi);
@@ -312,7 +312,7 @@ function bgPump(g) {
   R(g, 74, 92, 44, 6, C.wallHi);
   R(g, 0, 96, W, 24, C.snow);
   R(g, 0, 96, W, 2, C.snowShade);
-  R(g, 72, 100, 46, 7, '#1E3A5F');
+  R(g, 72, 100, 46, 7, '#3B3E42');
   R(g, 78, 102, 16, 1, C.ice);
   R(g, 98, 104, 12, 1, C.snow);
 }
