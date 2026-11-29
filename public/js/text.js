@@ -503,7 +503,7 @@ export function storyLines(f) {
     if (f.signOutcome === 'stopped') out.push('펜은 멈췄다.');
     if (f.penTurn) {
       out.push(`${j(N(f.penTurn.from), '은')} 말없이 펜을 ${N(f.penTurn.to)} 쪽으로 돌렸다.`);
-      out.push(f.penTurn.ans === 'write' ? `${j(N(f.penTurn.to), '은')} 자기 이름부터 썼다.` : f.penTurn.ans === 'let' ? `${j(N(f.penTurn.to), '은')} 종이에서 손을 뗐지만, 펜은 받지 않았다.` : `${j(N(f.penTurn.to), '은')} 끝내 펜을 잡지 않았다.`);
+      out.push(f.penTurn.ans === 'write' ? `${j(N(f.penTurn.to), '은')} 자기 이름부터 썼다.` : f.penTurn.ans === 'let' ? `${j(N(f.penTurn.to), '은')} 종이에서 손을 뗐지만, 펜은 받지 않았다.` : `${j(N(f.penTurn.to), '은')} 마지막까지 펜을 잡지 않았다.`);
     }
     if (f.broadcastShared) out.push('이튿날, 막은 이유(덧입힌 방송)를 들려주었다.');
     else if (f.ownReason) out.push(`이튿날, ${j(N(f.signBlocked.by), '은')} 방송 대신 자기 말로 이유를 댔다.`);
@@ -943,8 +943,8 @@ export const LOG = {
   'penWrite.same': '{who:이} 펜을 받아 든다. 자기 이름부터 쓰기 시작한다.',
   'penLet.self': '종이에서 손을 뗀다. 펜은 받지 않았다.',
   'penLet.same': '{who:이} 종이에서 손을 뗀다. 펜은 받지 않는다.',
-  'penHold.self': (a) => a.timeout ? '펜을 받지 않았다. 종이를 누른 손도 끝내 떼지 않았다.' : '종이를 누른 채 펜을 받지 않는다.',
-  'penHold.same': (a) => a.timeout ? `${j(a.who, '은')} 끝내 펜을 잡지 않았다. 종이를 누른 손도 그대로다.` : `${j(a.who, '은')} 펜을 받지 않는다. 종이를 누른 손도 그대로다.`,
+  'penHold.self': (a) => a.timeout ? '펜을 받지 않았다. 종이를 누른 손도 마지막까지 떼지 않았다.' : '종이를 누른 채 펜을 받지 않는다.',
+  'penHold.same': (a) => a.timeout ? `${j(a.who, '은')} 마지막까지 펜을 잡지 않았다. 종이를 누른 손도 그대로다.` : `${j(a.who, '은')} 펜을 받지 않는다. 종이를 누른 손도 그대로다.`,
   'knock.self': '두드렸다.',
   'knock.same': '{who:이} 두드린다.',
   'knock.glass': '창을 두드리는 소리. 유리 너머에 {who:이} 있다.',
