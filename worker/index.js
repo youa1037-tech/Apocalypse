@@ -1,6 +1,6 @@
 // 새벽 다섯 시 · 온라인 서버 (Cloudflare Workers + Durable Objects)
 // 방 하나 = Durable Object 하나. 서버가 시계·판정·난수를 쥐고, 각자에게 관찰 가능한 정보만 보낸다.
-import { createGame, applyCommand, advance, viewFor, archiveOf } from '../public/js/engine.js';
+import { createGame, applyCommand, advance, viewFor, archiveOf, revive } from '../public/js/engine.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -26,7 +26,8 @@ export class Room {
     this.ctx = ctx; this.env = env;
     this.s = null; this.meta = null; this.conns = new Map(); this.timer = null; this.dirty = 0;
     ctx.blockConcurrencyWhile(async () => {
-      this.s = (await ctx.storage.get('s')) || null;
+      // 저장된 판을 새 코드에 맞춘다(배포로 새 상태 필드가 생겼을 때)
+      this.s = revive((await ctx.storage.get('s')) || null);
       this.meta = (await ctx.storage.get('meta')) || { created: false, dev: false, tokens: {} };
       // 서버가 다시 깨어났으면 접속이 모두 끊긴 상태이므로 시간은 멈춰 있어야 한다
       if (this.s && this.s.phase === 'play') { this.s.paused = true; this.s.pauseReason = 'disconnect'; }
