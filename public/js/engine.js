@@ -71,6 +71,8 @@ export const CFG = {
   // 커피: 렌만 숙직실 전기포트로 내린다. 물 1 + 커피 가루 1 → 탁자에 머그 두 잔
   COFFEE_DUR: 3, MUG_HOT: 30, THERMOS_HOT: 360, COFFEE_WARM: 15, COFFEE_ST: 5,
   JOURNAL_MAX: 300,
+  // 생존 모드(끝없음): 날마다 거칠어지고, 바깥은 조금씩 다시 차오르며, 사흘마다 보급품이 떨어진다
+  SURV: { restock: [5, 1], spawnPerDay: 0.5, spawnMax: 4, nightEvents: 3, dropEvery: 3, dropItems: 3 },
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -337,7 +339,7 @@ export function createGame(seed, now, opts = {}) {
   const s = {
     v: 1, seed, rng: seed | 0, t: 0, lastReal: now, speed: 1,
     phase: opts.phase || 'prologue', paused: false, pauseReason: null,
-    biteMode: 'random', dev: !!opts.dev,
+    biteMode: 'random', dev: !!opts.dev, mode: opts.mode === 'survival' ? 'survival' : 'story',
     players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0, pharmacy: 0 },
     roofDoor: { locked: true }, beacon: { on: false, by: null, since: 0 }, checkpointOpen: true, regOpen: false, bcast: false,
     routes: { main: 'calm', alley: 'calm' }, morning: null, busHere: false, end: null,
@@ -405,6 +407,7 @@ export function createGame(seed, now, opts = {}) {
   at(between(s, CFG.ZOMBIE2), 'zombie2');
   at(between(s, [tAt(2, 2), tAt(2, 4)]), 'nightEvent');
   at(tAt(2, 6), 'morning');
+  if (s.mode === 'survival') { s.flags = s.flags || {}; s.flags.manMet = true; return s; } // 생존: 버스도 남자도 없다
   CFG.BUSES.forEach((b, i) => {
     at(tAt(b.day, 4.5), 'pa', { key: i === 0 ? 'paBus1' : 'paBus2' });
     at(tAt(b.day, 5), 'bus', { n: i, seats: b.seats });
@@ -414,7 +417,8 @@ export function createGame(seed, now, opts = {}) {
 }
 
 // 둘이 해낸 일 — 일지와 결산, 탈출 결정에 남는다
-export function nextBusAt(s) { for (const b of CFG.BUSES) if (s.t < tAt(b.day, 5.25)) return tAt(b.day, 5); return tAt(CFG.BUSES[CFG.BUSES.length - 1].day, 5); }
+export function nextBusAt(s) {
+  if (s.mode === 'survival') return null; for (const b of CFG.BUSES) if (s.t < tAt(b.day, 5.25)) return tAt(b.day, 5); return tAt(CFG.BUSES[CFG.BUSES.length - 1].day, 5); }
 function feat(s, key, a = {}) { s.feats.push({ t: Math.round(s.t), day: dayOf(s.t), key, a }); }
 function addMark(p, m) {
   if (p.marks.some((x) => x.zone === m.zone && x.tag === m.tag && x.item === m.item && x.text === m.text)) return;
@@ -647,7 +651,7 @@ function releaseBlock(s, r) {
 }
 
 // ── 안전할 때 다음 일까지 시간 넘기기(둘 다 동의) ─────────────────
-const SKIP_STOPS = new Set(['pa', 'close', 'broadcast', 'regOpen', 'bcastStart', 'morning', 'gateOpen', 'gateClose', 'noon', 'bus', 'nightEvent']);
+const SKIP_STOPS = new Set(['pa', 'close', 'broadcast', 'regOpen', 'bcastStart', 'morning', 'gateOpen', 'gateClose', 'noon', 'bus', 'nightEvent', 'drop']);
 export function skipOk(s) {
   if (s.phase !== 'play' || s.paused) return false;
   if (s.scene) return false;
@@ -887,6 +891,8 @@ function fire(s, ev) {
       break;
     case 'noon': break;
     case 'nightEvent': nightEvent(s); break;
+    case 'drop': if (s.mode === 'survival') survivalDrop(s); break;
+    case 'dropZ': if (s.mode === 'survival' && s.drop && !zombieIn(s, s.drop.zone)) spawnZombie(s, s.drop.zone, { ty: 'horde' }); break;
     case 'strangerEnd': {
       const st = s.stranger; s.stranger = null;
       if (!st) break;
@@ -948,8 +954,40 @@ function fire(s, ev) {
 }
 function wakeIfAsleepPA(s, r) { const p = s.players[r]; if (p.asleep) { p.asleep = false; if (p.task && p.task.kind === 'rest') p.task = null; } }
 
+// ── 생존 모드 ──
+const OUT_ZONES = ['market', 'pump', 'pharmacy', 'checkpoint', 'eaves'];
+function survivalMorning(s, day, at) {
+  const S = CFG.SURV;
+  // 바깥이 조금씩 다시 차오른다(날이 갈수록 덜)
+  const n = Math.max(S.restock[1], S.restock[0] - Math.floor(day / 2));
+  for (let i = 0; i < n; i++) {
+    const z = pickOne(s, ['market', 'market', 'pump', 'pharmacy', 'checkpoint']);
+    const x = rng(s), tier = x < 0.7 ? 0 : x < 0.95 ? 1 : 2;
+    const k = pickOne(s, DEEP_LOOT[z][tier]);
+    addItem(s, k, { zone: z }, { hidden: { ren: 1 + (rng(s) < 0.4 ? 1 : 0), akechi: 1 + (rng(s) < 0.4 ? 1 : 0) }, ...(CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : k === 'jug' ? { data: { left: 0 } } : {}) });
+  }
+  // 날마다 좀비가 늘어난다
+  const zN = Math.min(S.spawnMax, Math.floor(day * S.spawnPerDay));
+  for (let i = 0; i < zN; i++) {
+    const z = pickOne(s, OUT_ZONES);
+    if (!ROLES.some((r) => s.players[r].zone === z) && !zombieIn(s, z)) spawnZombie(s, z);
+  }
+  // 사흘마다 보급품 투하: 좋은 물건 + 소리 + 몰려오는 것
+  if (day % S.dropEvery === 0) { at(tAt(day, 12), 'drop'); at(tAt(day, 12.75), 'dropZ'); }
+  for (const r of ROLES) if (!s.players[r].dead) log(s, r, 'pa', 'paSurvDay', { day });
+}
+function survivalDrop(s) {
+  const z = pickOne(s, ['market', 'pump', 'pharmacy']);
+  s.drop = { zone: z, t: s.t };
+  for (let i = 0; i < CFG.SURV.dropItems; i++) {
+    const tier = rng(s) < 0.5 ? 1 : 2, k = pickOne(s, DEEP_LOOT[z][tier]);
+    addItem(s, k, { zone: z }, { hidden: { ren: 1, akechi: 1 }, ...(CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : k === 'jug' ? { data: { left: 0 } } : {}) });
+  }
+  addNoise(s, z, noiseMax(s) * 0.6);
+  for (const r of ROLES) if (!s.players[r].dead) log(s, r, 'pa', 'paDrop', { zone: z });
+}
 // 2일째 낮은 조용하다: 밤새 군 차량이 큰길을 쓸고 갔다. 각본 좀비·변한 몸·시험 도구 말고는 나오지 않는다
-export const quietDay = (s) => dayOf(s.t) === 2 && isDay(s.t);
+export const quietDay = (s) => s.mode !== 'survival' && dayOf(s.t) === 2 && isDay(s.t);
 export function spawnZombie(s, zone, opts = {}) {
   if (quietDay(s) && !opts.of && !opts.dev) return;
   if (!opts.force && (Object.keys(s.zombies).length >= CFG.MAX_ZOMBIES || zombieIn(s, zone))) return;
@@ -2611,7 +2649,7 @@ function sceneTick(s) {
     if (!safe(z) || s.t > (sc.until ?? sc.t + 30)) { s.flags[sc.id + 'Done'] = true; s.scene = null; if (sc.id === 'lastMeal') { if (!s.flags.lastMeal) s.flags.lastMeal = { o: 'interrupted' }; endRun(s, 'stay'); } }
     return;
   }
-  if (s.phase !== 'play') return;
+  if (s.phase !== 'play' || s.mode === 'survival') return;
   const h = clockOf(s.t) / 60, day = dayOf(s.t);
   const apronOk = !s.flags.apronDone && s.flags.apronHung && day >= 2 && h >= 6 && h < 17;
   const night2Ok = !s.flags.night2Done && s.t >= tAt(CFG.DAYS - 1, 21) && s.t < tAt(CFG.DAYS, 4);
@@ -2634,7 +2672,7 @@ function nightEvent(s) {
   const asleep = inDorm.filter((r) => s.players[r].asleep);
   const pool = ['scratch', 'sos', 'stranger', 'quiet', 'quiet'];
   // 밤이 갈수록 거칠어진다: 3일째 밤부터 긁는 소리가 잦아지고, 마지막 밤이 가장 심하다
-  const dN = dayOf(s.t - 360);
+  const dN = s.mode === 'survival' ? Math.min(dayOf(s.t - 360), 8) : dayOf(s.t - 360);
   for (let i = 2; i < Math.min(dN, CFG.DAYS - 1) + (dN >= CFG.DAYS - 1 ? 2 : 0); i++) pool.push('scratch');
   if (asleep.length && awake.length) pool.push('sleeptalk', 'sleeptalk');
   s.flags = s.flags || {};
@@ -2878,7 +2916,7 @@ function morning(s) {
   // 오늘의 길
   s.routes = day === 2 ? { main: 'calm', alley: 'calm' } : { main: rng(s) < 0.5 ? 'crowd' : 'calm', alley: rng(s) < 0.3 ? 'crowd' : 'calm' };
   // 날마다 한 줄: 오늘 왜 나가야 하는지
-  const paKey = day === 2 ? 'paQuiet' : day === 3 ? 'paDay3' : day === CFG.DAYS - 1 ? 'paLastNight' : null;
+  const paKey = s.mode === 'survival' ? null : day === 2 ? 'paQuiet' : day === 3 ? 'paDay3' : day === CFG.DAYS - 1 ? 'paLastNight' : null;
   if (day === 2) for (const [id, z] of Object.entries(s.zombies)) if (!z.of && (ZONES[z.zone].outside || z.zone === 'roof')) delete s.zombies[id]; // 밤사이 쓸려 나갔다
   if (paKey) for (const r of ROLES) if (!s.players[r].dead && !s.players[r].boarded) log(s, r, 'pa', paKey, {});
   const moments = s.shared.filter((m) => m.t >= s.lastDiaryT).slice(-6);
@@ -2910,7 +2948,9 @@ function morning(s) {
   at(tAt(day, 16.5), 'pa', { key: 'paGateWarn' });
   at(tAt(day, 17), 'gateClose');
   at(tAt(day, 18), 'pa', { key: 'paDusk' });
-  for (let k = 0; k < 2; k++) at(between(s, [tAt(day, 22.5), tAt(day + 1, 4.5)]), 'nightEvent');
+  const nEv = s.mode === 'survival' ? 2 + Math.min(CFG.SURV.nightEvents, Math.floor(day / 3)) : 2;
+  for (let k = 0; k < nEv; k++) at(between(s, [tAt(day, 22.5), tAt(day + 1, 4.5)]), 'nightEvent');
+  if (s.mode === 'survival') survivalMorning(s, day, at);
   at(tAt(day + 1, 6), 'morning');
   s.sched = s.sched.filter((e) => !e.done || e.t > s.t - 1);
 }
@@ -3067,7 +3107,7 @@ export function viewFor(s, r, sinceLog = 0) {
     skip: skipOk(s) ? { to: skipTarget(s), partnerVote: o.skipVote } : null,
     log: s.logs[r].filter((e) => e.id > sinceLog),
     cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY, days: CFG.DAYS, busDays: CFG.BUSES.map((b) => b.day) },
-    day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
+    day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), mode: s.mode || 'story', drop: s.mode === 'survival' && s.drop && s.t - s.drop.t < 360 ? s.drop.zone : null, busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.mode === 'survival' ? 0 : s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
     stock: p.zone === 'dorm' ? stockCounts(s) : null,
     gateHours: s.t >= CFG.CHECKPOINT_CLOSE,
   };
