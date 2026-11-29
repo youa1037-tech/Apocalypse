@@ -1,4 +1,4 @@
-import { createGame, applyCommand, advance, viewFor, ITEM_USE, CFG, archiveOf, revive, msPerMin } from './engine.js';
+import { createGame, applyCommand, advance, viewFor, ITEM_USE, CFG, archiveOf, revive, msPerMin, DEEP_LOOT } from './engine.js';
 import { PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
 import { draw, icon, background, W, H } from './scene.js';
 import { hotspotsFor, hotspotsHtml } from './hotspots.js';
@@ -216,6 +216,14 @@ const REASON = {
   ren: '르블랑 셔터를 반만 내리고 나왔다. 둘이 살아서 돌아가 마저 내린다.',
   akechi: '공식 명단에 이름이 올라가서 좋을 일은 없다. 그래도 새벽 다섯 시까지는 버틴다.',
 };
+// 하나씩 열린다(처음부터 다 보이면 압도된다): 조건이 처음 맞으면 한 번 알려 준다
+const UNLOCK = {
+  build: { when: (v) => v.day >= 2, msg: '새로 열림 — 숙직실 「거점 정비」: 모은 재료로 설비를 갖춘다' },
+  brew: { when: (v) => v.me.zone === 'pharmacy', msg: '새로 열림 — 약국 조제대: 시약으로 억제제 · 진단 키트를 만든다' },
+  carve: { when: (v) => v.day >= 3 || v.partner.dead, msg: '새로 열림 — 벽에 새기기: 오래 남을 한 줄 ([쪽지])' },
+  bite: { when: (v) => !!v.me.bite, msg: '새로 열림 — 진단 · 절단: [행동]에서' },
+};
+const unlocked = (v, k) => !UNLOCK[k] || UNLOCK[k].when(v);
 const has = (v, k) => v.me.bag.some((i) => i.kind === k);
 function goalsOf(v, ui) {
   const m = v.me, inside = m.zone === 'dorm';
@@ -478,6 +486,7 @@ const ui = {
     this.renderQuick(v);
     this.renderTask(v);
     this.renderNoise(v);
+    if (v.phase === 'play' && !this.host.tutorial) { this.unl = this.unl || {}; const ur = (this.unl[v.role] = this.unl[v.role] || {}); for (const [k, u] of Object.entries(UNLOCK)) { if (ur[k] === undefined) ur[k] = u.when(v); else if (!ur[k] && u.when(v)) { ur[k] = true; toast(u.msg, 4500); } } }
     this.renderStreak(v);
     this.renderSurv(v);
     this.renderOverlook(v);
@@ -810,7 +819,7 @@ const ui = {
       const one = full[0];
       T('탁자', sub, one ? [cmd('여기서 마신다', { type: 'mug', item: one.id, a: 'drink' }), cmd('보온병에 옮긴다', { type: 'mug', item: one.id, a: 'pour' })] : []);
     }
-    if (zid === 'dorm') {
+    if (zid === 'dorm' && unlocked(v, 'build')) {
       const rows = Object.entries(BUILD_TEXT).map(([id, b]) => {
         const need = v.buildNeed[id].need;
         const ok = Object.entries(need).every(([k, n]) => (v.have[k] || 0) >= n);
@@ -1105,7 +1114,10 @@ const ui = {
     const html = `<div class="sk-h">${k.n}번째 뒤짐${tierHint ? ` · <span class="sk-r${nx >= 4 ? ' r3' : nx >= 3 ? ' r2' : ''}">${tierHint}</span>` : ''}</div>
       <div class="sk-g"><span class="now" style="width:${pct(now)}%"></span><span class="add" style="left:${pct(now)}%;width:${Math.max(0, pct(after) - pct(now))}%"></span></div>
       <div class="sk-n">소음 ${pct(now)}% → <b>${pct(after)}%</b>${risky ? ' · 몰려온다!' : warn ? ' · 아슬아슬' : ''}</div>
-      <div class="sk-b"><button class="btn sm${risky ? ' risk' : ''}" data-cmd="search">한 번 더</button><button class="btn sm inv" data-sheet="map">빠지기</button></div>`;
+      <div class="sk-b"><button class="btn sm${risky ? ' risk' : ''}" data-cmd="search">한 번 더 <kbd>S</kbd></button><button class="btn sm inv" data-sheet="map">빠지기</button></div>
+      <button class="sk-auto${this.autoSearch ? ' on' : ''}" data-act="autoSearch">${this.autoSearch ? '■' : '□'} 소음 70% 전까지 알아서 이어 뒤지기</button>`;
+    // 자동: 다음 뒤짐이 70%를 넘지 않고, 좀비가 없고, 손이 비어 있으면 이어서 뒤진다
+    if (this.autoSearch && !t && pct(after) < 70 && (!this.autoAt || Date.now() - this.autoAt > 700)) { this.autoAt = Date.now(); this.send({ type: 'search' }); }
     el.hidden = false;
     el.className = risky ? 'crit' : warn ? 'warn' : '';
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -1332,8 +1344,8 @@ const ui = {
         <div class="sh">창 서리</div>
         <form id="frostForm" class="say"><input id="frostIn" maxlength="${CFG.FROST_MAX}" autocomplete="off" placeholder="유리 너머에 보일 말 (${CFG.FROST_MAX}자)"><button class="btn">서리에 쓰기</button></form>
         <div class="row wrap"><button type="button" class="btn sm" data-cmd='${esc(JSON.stringify({ type: 'frost', text: '두 번이면 나야' }))}'>「두 번이면 나야」</button></div>
-        <div class="sh">${v.me.zone === 'dorm' ? '숙직실 벽' : '배수관 옆 벽'}</div>
-        <form id="carveForm" class="say"><input id="carveIn" maxlength="${CFG.CARVE_MAX}" autocomplete="off" placeholder="오래 남을 한 줄 (${CFG.CARVE_MAX}자 · ${secs(CFG.CARVE_DUR)}초)"><button class="btn">새기기</button></form>` : ''}`,
+        ${unlocked(v, 'carve') ? `<div class="sh">${v.me.zone === 'dorm' ? '숙직실 벽' : '배수관 옆 벽'}</div>
+        <form id="carveForm" class="say"><input id="carveIn" maxlength="${CFG.CARVE_MAX}" autocomplete="off" placeholder="오래 남을 한 줄 (${CFG.CARVE_MAX}자 · ${secs(CFG.CARVE_DUR)}초)"><button class="btn">새기기</button></form>` : ''}` : ''}`,
     };
   },
   sheet_log(v) {
@@ -1372,6 +1384,15 @@ const ui = {
     const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pharmacy', 'pump'];
     const markZone = this.markZone || me.zone;
     const info = [[NAMES[p.role], where], ['큰길', rs('main')], ['뒷골목', rs('alley')], ['옥상 문', v.zone.door ? (v.zone.door.locked ? '잠김' : '열림') : '여기선 모름'], ['검문', v.checkpointOpen ? '열림' : '닫힘']];
+    // 조사 수첩: 구역마다 이어 뒤지면 나오는 것 — 흔함 · 드묾 · ★귀함
+    const NOTE_EXTRA = { pump: '펌프에서 물통 채우기', pharmacy: '조제대: 억제제 · 진단 키트 · 진통제 · 붕대', dorm: '구호함 · 거점 정비 · 전기포트', checkpoint: '검사 · 이송 서명' };
+    const nb = ['market', 'pharmacy', 'pump', 'checkpoint', 'eaves', 'roof'].map((z) => {
+      const T = DEEP_LOOT[z]; if (!T) return '';
+      const nm = (arr) => [...new Set(arr || [])].map((k) => iname(k)).join(' · ');
+      const open = this.nbZone === z;
+      return `<div class="nbz${open ? ' open' : ''}"><button class="nbh" data-act="nbZone" data-z="${z}"><b>${esc(ZONE_TEXT[z].name)}</b><span>${esc(nm(T[0]))}</span><i>${open ? '▴' : '▾'}</i></button>${open ? `<div class="nbb"><p><em>흔함</em>${esc(nm(T[0]))}</p><p><em>드묾</em>${esc(nm(T[1]))}</p><p class="r3"><em>★ 귀함</em>${esc(nm(T[2]))}</p>${NOTE_EXTRA[z] ? `<p class="dim">${esc(NOTE_EXTRA[z])}</p>` : ''}<p class="dim">같은 자리를 이어 뒤질수록 드문 것 · 귀한 것이 섞인다(3번째 · 4번째부터).</p></div>` : ''}</div>`;
+    }).join('');
+    const notebook = `<div class="sh">조사 수첩 · 어디서 뭐가 나오나</div><div class="nbook">${nb}</div>`;
     return `<div class="mapg">
         <div class="mrow">${cell('roof')}</div>
         <div class="mlink" aria-hidden="true"><i></i><i></i></div>
@@ -1386,7 +1407,7 @@ const ui = {
       <details class="mmark"><summary>표시 남기기</summary>
       <div class="row wrap">${zOpts.map((z) => `<button class="btn sm${z === markZone ? ' inv' : ''}" data-mz="${z}">${esc(ZONE_TEXT[z].short)}</button>`).join('')}</div>
       <div class="row wrap">${tags.map((t) => `<button class="btn sm" data-cmd='${esc(JSON.stringify({ type: 'mark', zone: markZone, tag: t }))}'>${esc(MARK_TEXT[t])}</button>`).join('')}</div>
-      <form id="markForm" class="say"><input id="markText" maxlength="20" autocomplete="off" placeholder="${esc(ZONE_TEXT[markZone].short)}에 직접 쓰기"><button class="btn">남기기</button></form></details>`;
+      <form id="markForm" class="say"><input id="markText" maxlength="20" autocomplete="off" placeholder="${esc(ZONE_TEXT[markZone].short)}에 직접 쓰기"><button class="btn">남기기</button></form></details>${notebook}`;
   },
   // ── 주변: 따로 연 시트(탭 대신) ──
   sheet_near(v) { return `<ol class="nearlist">${this.nearHtml(v)}</ol>`; },
@@ -1395,6 +1416,7 @@ const ui = {
     return `<div class="list"><button class="li" data-sheet="log"><span>기록</span></button>
       <button class="li" data-sheet="map"><span>지도</span></button>
       ${this.host.local || (this.view() && this.view().dev) ? '<button class="li" data-sheet="dev"><span>시험 도구</span><span class="dim">속도 · 물림 결과 고정</span></button>' : ''}
+      <div class="keys"><b>단축키 (PC)</b><span><kbd>S</kbd> 뒤지기 · <kbd>1</kbd>~<kbd>4</kbd> 지금 뜬 선택 · <kbd>A</kbd> 행동 · <kbd>B</kbd> 가방 · <kbd>M</kbd> 지도 · <kbd>J</kbd> 일지 · <kbd>N</kbd> 주변 · <kbd>G</kbd> 할 일 · <kbd>Enter</kbd> 말하기 · <kbd>Esc</kbd> 닫기</span></div>
       <button class="li" data-act="home"><span>처음 화면으로</span><span class="dim">${this.host.local ? '진행은 저장된다' : '방은 그대로 남는다'}</span></button></div>`;
   },
   sheet_dev(v) {
@@ -1628,6 +1650,8 @@ document.addEventListener('click', (e) => {
     document.body.classList.add('hs-seen');
   }
   if (d.act === 'actMore') { ui.actMore = !ui.actMore; return; }
+  if (d.act === 'nbZone') { ui.nbZone = ui.nbZone === d.z ? null : d.z; ui.refresh(); return; }
+  if (d.act === 'autoSearch') { ui.autoSearch = !ui.autoSearch; ui.refresh(); return; }
   if (d.act === 'dlgNext') { const st = ui.dq && ui.dq[ui.role]; if (st) { if (st.queue.length) st.skip = true; else st.at = Date.now() - 60000; } ui.prev.dlg = null; ui.refresh(); return; }
   if (d.tab) { ui.tab = d.tab; ui.paneKey = null; ui.refresh(); return; }
   if (d.act === 'focusSay') { ui.tab = 'chat'; ui.paneKey = null; ui.refresh(); const i = $('#say'); if (i) i.focus(); return; }
@@ -1671,6 +1695,25 @@ document.addEventListener('click', (e) => {
   if (d.act === 'create') { createRoom(); return; }
   if (d.act === 'join') { joinRoom($('#codeIn').value); return; }
   if (d.pick) { pickRole(d.pick); return; }
+});
+// PC 단축키: S 뒤지기 · 1~4 지금 뜬 선택 · A 행동 · B 가방 · M 지도 · J 일지 · N 주변 · G 할 일 · Enter 말하기 · Esc 닫기
+const KEY_SHEETS = { KeyA: 'act', KeyB: 'bag', KeyM: 'map', KeyJ: 'log', KeyN: 'near', KeyG: 'goals' };
+document.addEventListener('keydown', (e) => {
+  if (!document.body.classList.contains('ingame') || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) { if (e.key === 'Escape') ae.blur(); return; }
+  const v = ui.view(); if (!v || v.phase !== 'play') return;
+  const vis = (el) => el && !el.hidden && el.offsetParent !== null;
+  if (e.key === 'Escape') { if (!$('#sheet').hidden) { ui.close(); e.preventDefault(); } return; }
+  if (e.code === 'KeyS') { e.preventDefault(); ui.send({ type: 'search' }); return; }
+  if (/^Digit[1-4]$/.test(e.code)) {
+    const n = +e.code.slice(5) - 1;
+    const pool = [...document.querySelectorAll('#streakCard:not([hidden]) .sk-b .btn, #prompt:not([hidden]) .btn, #task:not([hidden]) .btn')].filter((b) => vis(b) && !b.disabled);
+    if (pool[n]) { e.preventDefault(); pool[n].click(); }
+    return;
+  }
+  if (KEY_SHEETS[e.code]) { e.preventDefault(); if (!$('#sheet').hidden && ui.sheet === KEY_SHEETS[e.code]) ui.close(); else { ui.logScrolled = false; ui.open(KEY_SHEETS[e.code]); } return; }
+  if (e.key === 'Enter') { const i = $('#say'); if (vis(i)) { e.preventDefault(); i.focus(); } }
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();
