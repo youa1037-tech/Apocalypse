@@ -831,7 +831,7 @@ const ui = {
       if (pt.interruptible) b.push('<button class="btn" data-cmd="block">붙잡기</button>');
       html = `<p><b>${esc(j(pn2, '이'))} 혼자 잘라 내려 한다.</b> ${pt.aid.hand || pt.aid.mouth ? '곁에 있다.' : '곁을 지킬 수 있다.'}</p>${b.length ? `<div class="row">${b.join('')}</div>` : ''}`;
     } else if (v.partner.rel === 'same' && v.partner.task && v.partner.task.kind === 'lastChoice') {
-      // 상대가 전환되기 전에 마지막을 고르려 한다 — 붙잡을 수 있다
+      // 상대가 변하기 전에 마지막을 고르려 한다 — 붙잡을 수 있다
       danger = true;
       const pt = v.partner.task, pn2 = NAMES[v.partner.role];
       html = `<p><b>${esc(j(pn2, '이'))} 말없이 등을 돌렸다.</b> ${pt.interruptible ? '지금이라면 붙잡을 수 있다.' : '손이 닿지 않는다.'}</p>${pt.interruptible ? '<div class="row"><button class="btn risk" data-cmd="block">붙잡기</button></div>' : ''}`;
@@ -1142,7 +1142,7 @@ const ui = {
       const armed = this.lastArm && Date.now() - this.lastArm < 6000;
       rows.push(armed
         ? `<button class="li risk" data-cmd='${esc(JSON.stringify({ type: 'lastChoice' }))}'><span>정말 고른다</span><span class="dim">되돌릴 수 없음 · 곁에 있으면 붙잡을 수 있다</span></button>`
-        : `<button class="li" data-act="armLast"><span>전환되기 전에 스스로 마지막을 고르기</span><span class="dim">되돌릴 수 없음</span></button>`);
+        : `<button class="li" data-act="armLast"><span>변하기 전에 스스로 마지막을 고르기</span><span class="dim">되돌릴 수 없음</span></button>`);
     }
     return `<div class="list">${rows.join('')}</div>`;
   },
