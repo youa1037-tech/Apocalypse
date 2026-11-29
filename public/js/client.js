@@ -95,6 +95,7 @@ function garble(text, seed, pct = 14) {
 const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
 // ── 상황 팁: 실제 판에서 처음 마주칠 때 한 줄씩(기기마다 한 번) ──
 const TIPS = [
+  { id: 'exhausted', when: (v) => v.me.exhausted && v.zone.noiseMax != null, text: '탈진했다. 쉬면 기력이 돌아오고(약국·주택가·학교처럼 지붕 있는 곳이 낫다), 급하면 기어서라도 움직일 수 있다(아주 느림). 초콜릿·진통제도 기력을 채운다.' },
   { id: 'nightActs', when: (v) => !!v.me.night, text: '밤의 숙직실: [주변]에서 수신기 주파수를 돌려 내일 길과 남겨진 물자를 찾고, 천으로 붕대를 만들고, 둘이 깨어 있으면 「밤 이야기」를 꺼낼 수 있다.' },
   { id: 'fight', when: (v) => !!(v.zone.zombie && v.zone.zombie.st !== 'dormant' && !v.zone.zombie.of), text: '맞서서 쓰러뜨리면 주머니에서 물건이 나오고, 그 구역은 몇 시간 조용해진다. 허둥지둥 도망치면 가방에서 물건을 떨어뜨릴 수 있다. 웅크린 것은 깨우기 전에 치면 쉽다.' },
   { id: 'streak', when: (v) => !!v.zone.streak, text: '같은 자리를 이어 뒤질수록 깊이 있던 것 · 드문 것이 나온다. 소리도 커진다 — 카드의 소음 %를 보고 고른다. 어디서 뭐가 나오는지는 [지도] 아래 조사 수첩에.' },

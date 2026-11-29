@@ -805,6 +805,7 @@ export const LOG = {
   'craftDone.same': (a) => `${j(a.who, '이')} ${a.id === 'bandage' ? '천을 찢어 붕대를 만든다' : '무기를 손질한다'}.`,
   'talk.self': (a) => (a.topic === 'lean' ? '말없이 어깨를 기댄다.' : TALK_Q[a.topic] ? `${TALK_Q[a.topic].self} ${TALK_Q[a.topic].ask[a.byRole] || ''}` : ''),
   'talk.same': (a) => (a.topic === 'lean' ? `${j(a.who, '이')} 말없이 어깨를 기댄다.` : TALK_Q[a.topic] ? `${a.who}: ${TALK_Q[a.topic].ask[a.byRole] || TALK_Q[a.topic].ask.ren}` : ''),
+  'crawl.self': '다리에 힘이 없다. 벽을 짚고, 거의 기다시피 나아간다.',
   'zLoot.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니를 뒤진다 — ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 나왔다.`,
   'zLootNone.self': (a) => `쓰러진 ${ORIGINS[a.zo] ?? '것'}의 주머니는 비어 있다.`,
   'zoneCleared.self': (a) => `${a.zone} 근처가 조용해졌다. 한동안은 새로 나타나지 않을 것이다.`,
