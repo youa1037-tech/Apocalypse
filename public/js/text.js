@@ -650,6 +650,7 @@ export const LOG = {
   'search.same': '{who:이} 주변을 뒤진다.',
   'searchDone.found': (a) => `뒤져서 찾았다: ${a.items.map((k) => ITEM_TEXT[k].name).join(', ')}.`,
   'searchDone.none': '더 찾을 만한 건 없어 보인다.',
+  'searchDeep.self': (a) => `더 깊숙이 손을 넣었다. ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '이')} 걸려 나온다. 소리가 꽤 났다.`,
   'special.ren.eaves': '(배수관 뒤쪽 벽에 테이프를 뜯어낸 흔적이 남아 있다. 누군가 이 벽을 탔다.)',
   'special.ren.door': '(옥상 철문 걸쇠는 안쪽에서만 걸리는 구조다. 안에서 열어 주기만 하면 검문대를 거치지 않고 들어올 수 있다.)',
 

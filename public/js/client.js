@@ -422,6 +422,7 @@ const ui = {
     this.renderPrompt(v);
     this.renderQuick(v);
     this.renderTask(v);
+    this.renderNoise(v);
     this.renderInput(v);
     if (this.sheet) this.renderSheet(v);
     $('#prologue').hidden = v.phase !== 'prologue' && v.phase !== 'morning';
@@ -898,6 +899,21 @@ const ui = {
     if (this.sigOpen && v.channel !== 'none') for (const [k, t] of Object.entries(SIGNAL_TEXT)) out.push(`<button class="qc sig" data-sig="${k}">${esc(t)}</button>`);
     this.set('quick', out.join(''));
   },
+  // 구역 소음: 장면 위쪽 가운데 칸 게이지. 가득 차면 좀비가 몰려온다
+  renderNoise(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#noiseHud');
+    if (!el) { el = document.createElement('div'); el.id = 'noiseHud'; el.setAttribute('aria-live', 'off'); wrap.appendChild(el); }
+    const max = v.zone.noiseMax;
+    if (!max || v.me.dead) { el.hidden = true; return; }
+    const N = 8, f = Math.max(0, Math.min(1, v.zone.noise / max)), on = Math.round(f * N);
+    const lvl = f >= 0.85 ? 'crit' : f >= 0.6 ? 'warn' : '';
+    const html = `<span class="nl">소음</span><span class="ns">${Array.from({ length: N }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    el.hidden = false;
+    if (el.className !== lvl) el.className = lvl;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.title = `소음 ${v.zone.noise} / ${max} — 가득 차면 몰려온다`;
+  },
   renderTask(v) {
     const t = v.me.task;
     let html = '';
@@ -909,6 +925,14 @@ const ui = {
       const bar = t.prog !== null ? `<span class="bar"><i style="width:${t.prog * 100}%"></i></span><span class="sec">${secs(t.left)}초</span>` : '';
       html = `<span class="cap">${esc(name)}${state}</span>${bar}<button class="btn sm" data-cmd="cancel">그만</button>`;
     } else if (v.me.asleep) html = '<span class="cap">잠든 중</span>';
+    else if (v.zone.streak && !v.me.dead && !(v.zone.zombie && v.zone.zombie.st !== 'dormant')) {
+      // 방금 뒤졌다: 한 번 더 욕심낼까, 지금 빠질까
+      const k = v.zone.streak, max = v.zone.noiseMax || 99, after = v.zone.noise + k.next;
+      const risky = after >= max;
+      html = `<span class="cap">${k.n}번째${k.deepLeft > 0 ? ' · 더 깊이' : ''}${risky ? ' · 몰려온다!' : ''}</span>
+        <button class="btn sm${risky ? ' risk' : ''}" data-cmd="search" title="소음 +${k.next}">한 번 더 +${k.next}</button>
+        <button class="btn sm" data-sheet="map">빠지기</button>`;
+    }
     $('#task').hidden = !html;
     this.set('task', html);
   },

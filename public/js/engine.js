@@ -90,6 +90,8 @@ export const CFG = {
   WEAPON_DAILY: ['pipe', 'bat', 'knife', 'umbrella', 'extinguisher'], // 날마다 상점가·급수소 어딘가에 하나
   SYMPTOM_AFTER: 360, RESTRICT_AFTER: 720,  // 진행성: 물린 뒤 6시간 첫 증상, 다시 12시간 뒤 이동 제한(그다음 새벽에 전환 위기)
   NOISE_SPAWN: 5, MAX_ZOMBIES: 2,
+  SEARCH_PUSH: 0.6, // 같은 곳을 이어서 뒤질수록 소음이 이만큼씩 더 붙는다(1회 1배 → 2회 1.6배 → 3회 2.2배…)
+  DEEP_CAP: 3, // 이어 뒤지기로 하루에 구역마다 더 나올 수 있는 물건 수
 };
 
 // ── 지도 ───────────────────────────────────────────────────
@@ -769,6 +771,9 @@ function stepNoise(s, d) {
   }
 }
 function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] += n; }
+export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
+const DEEP_LOOT = { market: ['food', 'water', 'bandage', 'battery', 'cloth'], checkpoint: ['food', 'bandage', 'plank'], pump: ['water', 'cloth'], eaves: ['plank', 'cloth'], roof: ['plank'] };
+export const noiseMax = (s) => (isDay(s.t) ? CFG.NOISE_SPAWN : CFG.NOISE_SPAWN_NIGHT);
 
 export const stamCap = (p) => Math.max(20, 100 - 25 * p.hunger - 35 * p.thirst);
 function stepPlayer(s, r, d) {
@@ -1054,11 +1059,23 @@ function complete(s, r, t) {
       const z = p.zone;
       p.searches[z] = (p.searches[z] || 0) + 1;
       const found = [];
+      // 이어 뒤지기: 같은 곳을 쉬지 않고 다시 뒤지면 더 깊은 곳까지 손이 닿지만, 소리도 커진다
+      const st = p.searchStreak && p.searchStreak.zone === z && s.t - p.searchStreak.t <= 20 ? p.searchStreak : (p.searchStreak = { zone: z, n: 0, t: s.t });
+      st.n++; st.t = s.t;
       for (const i of itemsAt(s, z)) {
         if (i.found || !i.hidden) continue;
         if (p.searches[z] >= i.hidden[r]) { i.found = true; found.push(i.kind); if (i.hiddenBy && i.hiddenBy !== r) feat(s, 'foundHidden', { who: r, by: i.hiddenBy, item: i.kind, zone: z }); }
       }
-      addNoise(s, z, z === 'market' ? 1 : 0.5);
+      addNoise(s, z, searchNoise(z, st.n));
+      if (ZONES[z].outside && DEEP_LOOT[z] && st.n >= 2) {
+        s.deep = s.deep || {};
+        const key = z + '_' + dayOf(s.t), used = s.deep[key] || 0;
+        if (used < CFG.DEEP_CAP && rng(s) < Math.min(0.22 * (st.n - 1), 0.7)) {
+          const pool = DEEP_LOOT[z], k = pool[Math.floor(rng(s) * pool.length)];
+          addItem(s, k, { zone: z }); s.deep[key] = used + 1; found.push(k);
+          log(s, r, 'self', 'searchDeep.self', { item: k, n: st.n });
+        }
+      }
       log(s, r, 'self', found.length ? 'searchDone.found' : 'searchDone.none', { items: found, zone: z });
       if (r === 'ren' && z === s.keyAt && !p.trace) { p.trace = true; log(s, r, 'self', 'special.ren.' + z, {}); }
       if (r === 'ren' && z === 'roof' && !p.traceRoof) { p.traceRoof = true; log(s, r, 'self', 'special.ren.door', {}); }
@@ -2247,6 +2264,8 @@ export function viewFor(s, r, sinceLog = 0) {
     sill: ZONES[p.zone].sill && !s.base.boards ? sillItems(s).map((i) => itemView(s, i, r)) : null,
     zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
+    noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
+    streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
     door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked } : null,
     gate: p.zone === 'checkpoint' || p.zone === 'dorm' ? { open: s.checkpointOpen } : null,
     glass: ZONES[p.zone].glass || null,

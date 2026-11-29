@@ -2282,6 +2282,19 @@ body.ingame #sheet .shead b::after{content:'';display:inline-block;width:40px;he
 body.ingame #sheet #sheetBody{background-image:linear-gradient(90deg,transparent calc(100% - 7px),transparent 0),repeating-linear-gradient(180deg,rgba(11,13,16,.18) 0 1px,transparent 1px 12px);background-size:auto,4px 100%;background-position:0 0,right 3px top 0;background-repeat:no-repeat}
 body.ingame #sheet .li,body.ingame #sheet .it{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 @media (prefers-reduced-motion:reduce){.hud-scene .sweep,.hs.danger::before,.hud-scene .readout i,body.danger .hud-scene .alert{animation:none}}
+
+/* 구역 소음 게이지 */
+#noiseHud{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:6px;padding:3px 8px;background:rgba(11,13,16,.72);border:1px solid rgba(244,245,246,.45);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);pointer-events:none;font:700 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#F4F5F6;letter-spacing:.08em}
+#noiseHud[hidden]{display:none}
+#noiseHud .ns{display:flex;gap:2px}
+#noiseHud .ns i{width:6px;height:9px;background:rgba(244,245,246,.18)}
+#noiseHud .ns i.on{background:#F4F5F6}
+#noiseHud.warn .ns i.on{background:#E6D8B3}
+#noiseHud.crit{border-color:#FB7185;animation:hudBlink .6s steps(2) infinite}
+#noiseHud.crit .ns i.on{background:#FB7185}
+body.danger .hud-scene .alert{top:30px}
+#scenewrap:has(#noiseHud:not([hidden])) .hud-scene .readout{display:none}
+@media (prefers-reduced-motion:reduce){#noiseHud.crit{animation:none}}
 </style>
 </head>
 <body>
