@@ -1519,8 +1519,13 @@ const ui = {
       <p class="dim">새벽 판정 미리보기(${esc(NAMES[v.role])}): ${esc(RESULT_CARD.dawn[v.devInfo ? v.devInfo.dawn : 'normal'])} · 열쇠 위치: ${esc(zname(v.devInfo ? v.devInfo.keyAt : ''))}</p>`;
   },
   prologuePages(role) {
-    return [{ t: 'title' }, ...PROLOGUE.shared.map((x) => ({ t: 'text', x, tag: PROLOGUE.tagShared })),
-      ...PROLOGUE[role].map((x) => ({ t: 'text', x, tag: NAMES[role] })), { t: 'text', x: PROLOGUE.secret[role] + '\n\n' + PROLOGUE.secretNote, tag: PROLOGUE.tagSecret, secret: true }, { t: 'pick' }];
+    // 컷마다: 배경 구역 · 카메라 · 시각 스탬프
+    const SH = [['market', 'kb-in', '18:04 · 도쿄 23구'], ['checkpoint', 'kb-left', '20:51 · 시부야'], ['eaves', 'kb-right', '21:10 · 구청 문자']];
+    const RO = { ren: [['market', 'kb-right', '21:20 · 욘겐자야'], ['checkpoint', 'kb-in', '21:48 · 횡단보도'], ['eaves', 'kb-out', '21:52']], akechi: [['pump', 'kb-left', '19:30 · 방송국 앞'], ['checkpoint', 'kb-in', '21:48 · 신호등 건너편'], ['eaves', 'kb-out', '21:52']] };
+    const SE = { ren: ['eaves', 'kb-pipe', '나만 아는 것'], akechi: ['dorm', 'kb-in', '나만 아는 것'] };
+    const mk = (x, tag, c, extra = {}) => ({ t: 'text', x, tag, zone: c[0], cam: c[1], stamp: c[2], ...extra });
+    return [{ t: 'title', zone: 'roof', cam: 'kb-out' }, ...PROLOGUE.shared.map((x, i) => mk(x, PROLOGUE.tagShared, SH[i] || SH[0])),
+      ...PROLOGUE[role].map((x, i) => mk(x, NAMES[role], RO[role][i] || RO[role][0])), mk(PROLOGUE.secret[role] + '\n\n' + PROLOGUE.secretNote, PROLOGUE.tagSecret, SE[role], { secret: true }), { t: 'pick' }];
   },
   renderPrologue(v) {
     const role = v.role, pages = this.prologuePages(role);
@@ -1534,8 +1539,11 @@ const ui = {
       const pg = pages[idx];
       const dots = `<div class="pdots">${pages.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div>`;
       const nav = `<div class="pnav"><button class="btn sm" data-pg="-1"${idx === 0 ? ' disabled' : ''}>이전</button>${dots}${pg.t === 'pick' ? '<span></span>' : '<button class="btn sm inv" data-pg="1">다음</button>'}</div>`;
-      if (pg.t === 'title') body = `<div class="pg title" data-pg="1"><canvas id="pcv" width="${W}" height="${H}"></canvas><h1>${esc(PROLOGUE.title)}</h1><p class="dim">${esc(PROLOGUE.sub)}</p><p class="tapme">눌러서 넘기기</p></div>${nav}`;
-      else if (pg.t === 'text') body = `<div class="pg${pg.secret ? ' secret' : ''}" data-pg="1"><span class="ptag">${esc(pg.tag)}</span><p class="pt">${lines(pg.x)}</p></div>${nav}`;
+      // 시네마틱 컷: 와이드 도트 프레임 + 천천히 미는 카메라 + 눈 + 한 줄씩 뜨는 자막
+      const frame = (p) => `<div class="cp-frame"><canvas id="pcv" class="${p.cam}" data-zone="${p.zone}" width="${W}" height="${H}"></canvas><div class="cp-snow"></div><div class="cp-vig"></div></div>`;
+      const sub = (x) => x.split('\n').map((l, i) => `<span class="${/^[“"]/.test(l.trim()) ? 'q' : ''}" style="animation-delay:${600 + i * 900}ms">${esc(l) || '&nbsp;'}</span>`).join('');
+      if (pg.t === 'title') body = `<div class="pg cinep ctitle" data-pg="1">${frame(pg)}<div class="cp-title"><b>${esc(PROLOGUE.title)}</b><span>${esc(PROLOGUE.sub)}</span></div><p class="tapme">눌러서 넘기기</p></div>${nav}`;
+      else if (pg.t === 'text') body = `<div class="pg cinep${pg.secret ? ' secret' : ''}" data-pg="1"><div class="cp-stamp">${esc(pg.stamp || pg.tag)}${pg.secret ? ' · 내 화면에만' : ` · ${esc(pg.tag)}`}</div>${frame(pg)}<p class="cp-sub">${sub(pg.x)}</p><p class="tapme">눌러서 넘기기</p></div>${nav}`;
       else {
         const cur = this.pick[role] || 'light';
         body = `<div class="pg pick"><p class="pt">${lines(PROLOGUE.arrive)}</p><div class="sh">${esc(PROLOGUE.pickTitle)}</div>
@@ -1546,7 +1554,8 @@ const ui = {
     }
     this.set('prologueBody', tabs + body);
     const cv = $('#pcv');
-    if (cv && !cv.dataset.drawn) { cv.getContext('2d').drawImage(background('roof'), 0, 0); cv.dataset.drawn = '1'; }
+    if (cv && !cv.dataset.drawn) { cv.getContext('2d').drawImage(background(cv.dataset.zone || 'roof'), 0, 0); cv.dataset.drawn = '1'; }
+    const pro = $('#prologue'); if (pro) pro.classList.toggle('is-cine', !!$('#prologueBody .cinep'));
     const inp = $('#firstLine');
     if (inp && document.activeElement !== inp && inp.value !== (this.line[role] || '')) inp.value = this.line[role] || '';
   },
