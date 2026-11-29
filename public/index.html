@@ -1465,6 +1465,708 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
 .scenewrap.tapfx::after{content:'';position:absolute;inset:0;pointer-events:none;background:rgba(220,235,250,.18);animation:tapFx .18s ease-out forwards;border-radius:inherit}
 @keyframes tapFx{to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.hs .hsc,.hs.hot .hsc{animation:none}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   새벽 다섯 시 · WINTER SEA & SNOW WHITE (Frontend Design Pass)
+   Palette: Snow #F7FCFF · Mist #E8F5FF · Cyan #00AEFF · Sea #0B46B8 · Ink #07142E · Lamp #E5A922
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 인트로 & 타이틀 (#lobby.cine-stage) — 겨울 바다 수면과 설백색의 대비 ── */
+#lobby.cine-stage{
+  --c-ink:#07142E;
+  --c-paper:#F8FCFF;
+  --c-cobalt:#0099FF;
+  --c-ice:#7CEBFF;
+  --c-warm:#FFE49A;
+  --c-frost:rgba(124,235,255,.32);
+  background:
+    radial-gradient(ellipse at 70% -12%, rgba(92,238,255,.48) 0%, rgba(0,152,255,.22) 34%, transparent 62%),
+    linear-gradient(180deg, #0738A0 0%, #041D58 50%, #020E2C 100%) !important;
+}
+#lobby.cine-stage .frost-frame{
+  border:1px solid rgba(152,236,255,.38);
+  background:linear-gradient(180deg, rgba(6,44,126,.34) 0%, rgba(3,16,46,.76) 100%);
+  box-shadow:0 20px 56px rgba(2,14,44,.48);
+}
+#lobby.cine-stage .morph-cobalt{
+  background:
+    radial-gradient(rgba(255,255,255,.32) 1.5px, transparent 1.5px) 0 0 / 12px 12px,
+    linear-gradient(155deg, #32E6FF 0%, #0095FF 48%, #073EB0 100%) !important;
+}
+#lobby.cine-stage .morph-white{
+  background:linear-gradient(180deg, #FFFFFF 0%, #ECF7FF 100%) !important;
+}
+#lobby.cine-stage .title-mark h1{
+  background:#07142E;color:#FFFFFF;border:2.5px solid #FFFFFF;
+  box-shadow:6px 6px 0 #00AEFF;
+}
+#lobby.cine-stage .title-mark p{color:#9CEEFF}
+#lobby.cine-stage .cmd-btn{
+  background:rgba(4,20,56,.9);border:2px solid rgba(124,235,255,.78);
+  box-shadow:4px 4px 0 rgba(0,148,255,.35);
+}
+#lobby.cine-stage .cmd-btn:hover,#lobby.cine-stage .cmd-btn.active{
+  background:#FFFFFF;color:#07142E;border-color:#07142E;
+  box-shadow:6px 6px 0 #00AEFF;
+}
+#lobby.cine-stage .cmd-btn:hover small,#lobby.cine-stage .cmd-btn.active small{color:#0B46B8}
+#lobby.cine-stage .s1-next{background:#0B46B8;border-color:#07142E;box-shadow:5px 5px 0 #07142E}
+#lobby.cine-stage .s1-next:hover{background:#07142E}
+#lobby.cine-stage .c-pill{background:rgba(4,20,56,.86);border-color:rgba(124,235,255,.7)}
+#lobby.cine-stage .c-pill:hover,#lobby.cine-stage .c-pill.on{background:#FFFFFF;color:#07142E;border-color:#07142E}
+
+/* ── 2. 인게임 전체 UI (body.ingame) — 설백색 × 겨울 바다 (Luminous Light Console) ── */
+body.ingame{
+  --sea-ink:#07142E;
+  --sea-deep:#0B46B8;
+  --sea-cyan:#00AEFF;
+  --sea-mist:#EAF5FF;
+  --sea-snow:#F9FDFF;
+  --sea-line:#BFDDF7;
+  --sea-line2:#7BC2F5;
+  --sea-muted:#4B6B94;
+  --sea-lamp:#C88400;
+  --sea-spring:cubic-bezier(.16, 1, .28, 1);
+  background:linear-gradient(180deg, #CFEFFF 0%, #ECF7FF 46%, #DCF1FF 100%) !important;
+  color:var(--sea-ink) !important;
+  font-family:Galmuri,ui-monospace,monospace !important;
+  -webkit-font-smoothing:none;
+}
+body.ingame button:focus-visible,
+body.ingame input:focus-visible{
+  outline:2px solid var(--sea-deep) !important;
+  outline-offset:2px !important;
+}
+
+/* 기본 모바일 레이아웃 */
+body.ingame #app{
+  background:var(--sea-snow);
+  width:100%;max-width:520px;
+  height:var(--appH, 100dvh);
+  margin:0 auto;padding:0;
+  display:flex;flex-direction:column;
+}
+body.ingame #game{
+  flex:1;min-height:0;
+  display:flex;flex-direction:column;
+  padding:max(6px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  gap:7px;overflow:hidden;
+}
+.game-main,.col-stage,.col-feed{display:contents}
+
+/* 상단 2인 시험 탭 (#tabs) */
+body.ingame #tabs{
+  display:flex;gap:4px;margin:0;padding:0;border-bottom:1.5px solid var(--sea-line2);
+}
+body.ingame #tabs:empty{display:none}
+body.ingame #tabs .tab{
+  flex:1;background:var(--sea-mist);color:var(--sea-muted);
+  border:1.5px solid var(--sea-line);border-bottom:0;border-radius:0 !important;
+  padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;
+}
+body.ingame #tabs .tab.on{
+  background:var(--sea-ink);color:#FFFFFF;border-color:var(--sea-ink);
+}
+body.ingame #tabs .tab.dev{flex:0 0 auto;padding:6px 12px;border-style:dashed}
+body.ingame #tabs .bang{background:var(--sea-cyan);color:var(--sea-ink);padding:0 4px;margin-left:4px;font-size:10px}
+
+/* 긴급 방송 띠 (#band) */
+body.ingame #band{
+  background:var(--sea-ink);color:#FFFFFF;
+  border:1.5px solid var(--sea-cyan);border-radius:0;
+  font-size:12px;font-weight:700;padding:4px 8px;
+}
+
+/* 상단 헤더 (.hdr4) — 군더더기 없는 설백색 + 1.5px 시안 수평선 */
+body.ingame .hdr4{
+  flex:none;
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;
+  padding:7px 2px 9px;
+  background:transparent !important;
+  border:0 !important;
+  border-bottom:2px solid var(--sea-cyan) !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+}
+body.ingame .hdr4 .hl{display:flex;align-items:center;gap:5px}
+body.ingame .hdr4 .ib{
+  width:32px;height:32px;min-height:32px;
+  background:var(--sea-snow) !important;color:var(--sea-ink) !important;
+  border:1.5px solid var(--sea-ink) !important;border-radius:0 !important;
+  box-shadow:none !important;
+  display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;padding:0;
+}
+body.ingame .hdr4 .ib.snd{width:auto;padding:0 9px;font-size:11px;font-weight:700}
+body.ingame .hdr4 .ib:hover{background:var(--sea-deep) !important;color:#FFFFFF !important;border-color:var(--sea-deep) !important}
+body.ingame .hdr4 .ib[aria-pressed="false"]{opacity:.45}
+
+body.ingame .hdr4 .lc{min-width:0;text-align:center}
+body.ingame .hdr4 .ln4{font-size:16px;font-weight:700;color:var(--sea-ink);letter-spacing:-.02em;line-height:1.15}
+body.ingame .hdr4 .lm{
+  font-size:11.5px;color:var(--sea-deep);margin-top:2px;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body.ingame .hdr4 .ldot{width:6px;height:6px;border-radius:0;flex:none;background:var(--sea-cyan)}
+@media (max-width:440px){
+  body.ingame .hdr4{gap:6px}
+  body.ingame .hdr4 .ln4{font-size:15px}
+  body.ingame .hdr4 .lm .dl{display:none !important}
+}
+
+/* 내 상태 버튼 (#me) */
+body.ingame #me{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:1.5px solid var(--sea-ink) !important;border-radius:0 !important;
+  box-shadow:3px 3px 0 var(--sea-cyan) !important;
+  padding:5px 10px;min-height:32px;cursor:pointer;
+}
+body.ingame #me:hover{background:var(--sea-deep) !important;border-color:var(--sea-deep) !important}
+
+/* ── 3. 핵심 히어로: 밤의 픽셀 무대 (#locPanel / #scenewrap / #hots / #dlg) ── */
+body.ingame #locPanel{flex:none;margin:0;padding:0}
+body.ingame #locPanel .scenewrap{
+  position:relative;
+  height:31vh;min-height:180px;
+  border:2px solid var(--sea-ink) !important;border-radius:0 !important;
+  background:#041538;
+  box-shadow:4px 4px 0 rgba(0,174,255,.35) !important;
+  overflow:hidden;
+}
+body.ingame.scene-big #locPanel .scenewrap{height:47vh}
+body.ingame.scene-small #locPanel .scenewrap{height:31vh}
+
+/* 무대 위 직접 조작 핫스팟 (#hots / .hs) */
+body.ingame .hs .hsl{
+  border-radius:0 !important;
+  background:rgba(7,20,46,.92) !important;color:#FFFFFF !important;
+  border:1.5px solid #7CEBFF !important;
+  padding:3px 6px !important;font-size:10.5px !important;font-weight:700;
+}
+body.ingame .hs:hover .hsl,
+body.ingame .hs:focus-visible .hsl{
+  background:#FFFFFF !important;color:#07142E !important;border-color:#07142E !important;
+}
+body.ingame .hs.hot .hsl{color:#FFE49A !important;border-color:#FFE49A !important}
+body.ingame .hs.hot:hover .hsl{background:#FFE49A !important;color:#07142E !important}
+body.ingame .hs.danger .hsl{background:#B91C1C !important;color:#FFFFFF !important;border-color:#FCA5A5 !important}
+body.ingame .hs[data-hs="pipe"] .hsl{top:34px !important;bottom:auto !important}
+
+body.ingame #stageBadge{
+  font-size:11px;font-weight:700;border-radius:0 !important;
+  background:rgba(7,20,46,.9) !important;border:1.5px solid #7CEBFF !important;color:#FFFFFF !important;
+}
+body.ingame #mini{
+  border-radius:0 !important;background:rgba(7,20,46,.9) !important;
+  border:1.5px solid #7CEBFF !important;
+}
+body.ingame #sceneSize{
+  border-radius:0 !important;background:rgba(7,20,46,.86) !important;
+  border:1px solid #7CEBFF !important;color:#FFFFFF !important;
+  font-size:10px !important;padding:2px 6px !important;
+}
+
+/* 대사창 (#dlg) — 무대 위 깔끔한 설백색/심해 대비 */
+body.ingame #dlg{left:8px;right:8px;bottom:8px}
+body.ingame #dlg .dbox{
+  background:rgba(4,20,56,.94) !important;color:#F8FCFF !important;
+  border:2px solid #FFFFFF !important;border-radius:0 !important;
+  box-shadow:4px 4px 0 #00AEFF !important;
+  padding:10px 12px 11px;
+}
+body.ingame #dlg .dn{
+  top:-13px;left:10px;
+  background:#FFFFFF !important;color:#07142E !important;
+  border:2px solid #07142E !important;border-radius:0 !important;
+  padding:1px 9px;font-size:12px;font-weight:700;
+}
+body.ingame #dlg .radio{border-style:dashed !important;border-color:#FFE49A !important}
+body.ingame #dlg .zom{background:#FFFFFF !important;color:#07142E !important;border-color:#07142E !important}
+body.ingame #dlg p{font-size:14.5px;line-height:1.58}
+
+/* ── 4. 절제된 튜토리얼 카드 (#coach) — 장식 걷어내고 가독성 집중 ── */
+body.tut #coach,
+body.ingame.tut #coach{
+  margin:0;padding:0;border-radius:0 !important;
+  background:var(--sea-snow) !important;color:var(--sea-ink) !important;
+  border:1.5px solid var(--sea-line2) !important;
+  border-left:4px solid var(--sea-deep) !important;
+  box-shadow:none !important;
+}
+body.tut #coach::before,body.tut #coach::after{display:none !important}
+body.tut #coach .tut-top{
+  background:var(--sea-mist) !important;
+  border-bottom:1px solid var(--sea-line) !important;
+  padding:6px 11px !important;
+}
+body.tut #coach .tut-ch{
+  background:var(--sea-deep) !important;color:#FFFFFF !important;
+  border:0 !important;box-shadow:none !important;transform:none !important;
+  padding:2px 8px !important;font-size:11px !important;
+}
+body.tut #coach .tut-ch span{transform:none !important}
+body.tut #coach .tut-step{color:var(--sea-muted) !important;font-size:11px !important}
+body.tut #coach .tut-status{
+  background:#FFFFFF !important;color:var(--sea-deep) !important;
+  border:1px solid var(--sea-line2) !important;
+}
+body.tut #coach .tut-status.pause{color:var(--sea-lamp) !important;border-color:#E8C97A !important}
+body.tut #coach .tut-status.action{background:var(--sea-deep) !important;color:#FFFFFF !important;border-color:var(--sea-deep) !important}
+body.tut #coach .tut-bar{height:3px !important;background:var(--sea-line) !important}
+body.tut #coach .tut-bar-fill{background:var(--sea-cyan) !important}
+body.tut #coach .tut-av{border:1.5px solid var(--sea-ink) !important;background:#07142E !important;box-shadow:none !important}
+body.tut #coach .tut-title{color:var(--sea-ink) !important;font-size:14.5px !important}
+body.tut #coach .tut-speaker{color:var(--sea-deep) !important}
+body.tut #coach .tut-text{color:#16294A !important;font-size:13px !important;line-height:1.62 !important}
+body.tut #coach .tut-key{
+  background:var(--sea-mist) !important;color:var(--sea-ink) !important;
+  border:1.5px solid var(--sea-deep) !important;box-shadow:none !important;
+  transform:none !important;
+}
+body.tut #coach .tut-key span{transform:none !important}
+body.tut #coach .tut-tip{
+  background:#F2F9FF !important;border-left:3px solid var(--sea-cyan) !important;
+  color:#1D4E89 !important;
+}
+body.tut #coach .tut-mission{color:var(--sea-muted) !important}
+body.tut #coach .tut-btn{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:1.5px solid var(--sea-ink) !important;box-shadow:3px 3px 0 var(--sea-cyan) !important;
+  transform:none !important;
+}
+body.tut #coach .tut-btn span{transform:none !important}
+body.tut #coach .tut-btn:hover{background:var(--sea-deep) !important;border-color:var(--sea-deep) !important}
+body.tut #coach .tut-btn.sec{background:#FFFFFF !important;color:var(--sea-ink) !important;border:1.5px solid var(--sea-line2) !important;box-shadow:none !important}
+
+/* ── 5. 목표 바 (#goalbar) & 위기 선택 (#prompt) ── */
+body.ingame #goalbar{
+  flex:none;background:var(--sea-mist) !important;
+  border:1px solid var(--sea-line) !important;border-left:4px solid var(--sea-cyan) !important;
+  border-radius:0 !important;padding:5px 9px;
+}
+body.ingame #goalbar .gbtn{color:var(--sea-ink) !important;font-size:12.5px}
+body.ingame #goalbar .gt,body.ingame #goalbar .gtag{background:transparent !important;border:0 !important;padding:0 !important;color:var(--sea-ink) !important;font-weight:400 !important}
+body.ingame #goalbar .gbtn>span:first-child,
+body.ingame #goalbar .glab{
+  background:var(--sea-deep) !important;color:#FFFFFF !important;
+  border:0 !important;border-radius:0 !important;
+  padding:2px 7px !important;font-size:11px !important;font-weight:700 !important;flex:none;
+}
+body.ingame #goalbar.alert{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:2px solid var(--sea-cyan) !important;animation:none;
+}
+body.ingame #goalbar.alert .gbtn{color:#FFFFFF !important;font-weight:700}
+
+body.ingame #prompt:not([hidden]){
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:2px solid var(--sea-cyan) !important;border-radius:0 !important;
+  box-shadow:4px 4px 0 rgba(0,174,255,.45);padding:10px 12px;
+}
+body.ingame #prompt .sct{color:#FFE49A;font-size:13.5px}
+
+/* ── 6. 대화·기록 피드 (#pane) — 밝고 읽기 편한 겨울 종이 저널 ── */
+body.ingame #pane{
+  flex:1;min-height:0;overflow-y:auto;
+  background:var(--sea-snow);
+  padding:6px 4px;
+  display:flex;flex-direction:column;gap:8px;
+  scrollbar-width:thin;scrollbar-color:#9ED4FA transparent;
+}
+body.ingame #pane li{border-radius:0}
+body.ingame #pane li .bub,body.ingame #pane .bub{
+  border-radius:0 !important;
+  border:1px solid var(--sea-line);
+  background:var(--sea-mist);color:var(--sea-ink);
+  padding:8px 11px;
+}
+body.ingame #pane li.mine .bub,body.ingame #pane .mine .bub{
+  background:var(--sea-ink);color:#FFFFFF;border-color:var(--sea-ink);
+  box-shadow:3px 3px 0 var(--sea-cyan);
+}
+body.ingame #pane li.radio .bub,body.ingame #pane .k-radio .bub{
+  border:1.5px dashed var(--sea-deep);background:#F2F9FF;color:var(--sea-ink);
+}
+body.ingame .nr p,body.ingame .cn2{color:var(--sea-muted) !important;font-size:12.5px}
+body.ingame .nr.k-pa p{
+  border-radius:0;border:1px solid var(--sea-deep);
+  background:var(--sea-mist);color:var(--sea-deep) !important;padding:3px 10px;
+}
+body.ingame #pane li.cn2.scn p{border-left:3px solid var(--sea-cyan);padding-left:10px;color:var(--sea-ink) !important}
+body.ingame #pane time{color:#6E8EB5 !important}
+
+/* 빠른 손짓 & 진행 막대 */
+body.ingame .qc{
+  border-radius:0 !important;background:#FFFFFF !important;color:var(--sea-ink) !important;
+  border:1.5px solid var(--sea-line2) !important;font-weight:700;
+}
+body.ingame .qc:hover,body.ingame .qc.hint{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;border-color:var(--sea-ink) !important;
+}
+body.ingame .taskbar{
+  background:var(--sea-mist);border:1px solid var(--sea-line2);
+  padding:6px 9px;color:var(--sea-ink);
+}
+body.ingame .taskbar .bar{height:5px;border-radius:0;background:var(--sea-line)}
+body.ingame .taskbar .bar i{border-radius:0;background:var(--sea-deep)}
+
+/* ── 7. 하단 입력창 & 콘솔 툴바 (.dock / #sayForm / .toolbar) ── */
+body.ingame .dock{
+  flex:none;margin:2px -10px -8px;
+  padding:8px 10px max(8px, env(safe-area-inset-bottom));
+  border-top:1.5px solid var(--sea-line2) !important;
+  background:#F2F9FF !important;
+  gap:7px;
+}
+body.ingame .inputbar #chan{
+  border-radius:0 !important;border:1.5px solid var(--sea-ink) !important;
+  background:#FFFFFF !important;color:var(--sea-ink) !important;
+  padding:6px 9px;min-height:38px;font-size:11.5px;font-weight:700;
+}
+body.ingame .inputbar #chan.on{background:var(--sea-deep) !important;color:#FFFFFF !important;border-color:var(--sea-deep) !important}
+body.ingame .inputbar input{
+  border-radius:0 !important;background:#FFFFFF !important;
+  border:1.5px solid var(--sea-line2) !important;color:var(--sea-ink) !important;
+  padding:7px 11px;min-height:38px;font-size:15px;
+}
+body.ingame .inputbar input::placeholder{color:#7B9BC2 !important}
+body.ingame .inputbar input:focus{border-color:var(--sea-ink) !important}
+body.ingame .inputbar #sayBtn{
+  border-radius:0 !important;
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:1.5px solid var(--sea-ink) !important;
+  box-shadow:3px 3px 0 var(--sea-cyan) !important;
+  min-height:38px;padding:6px 14px;font-weight:700;cursor:pointer;
+}
+body.ingame .inputbar #sayBtn:hover{background:var(--sea-deep) !important;border-color:var(--sea-deep) !important}
+
+body.ingame .toolbar{gap:5px}
+body.ingame .toolbar .tb{
+  border-radius:0 !important;min-height:46px;
+  background:#FFFFFF !important;border:1.5px solid var(--sea-line) !important;
+  color:var(--sea-ink) !important;padding:6px 4px 5px;
+}
+body.ingame .toolbar .tb:hover{border-color:var(--sea-deep) !important;background:var(--sea-mist) !important}
+body.ingame .toolbar .tb:active,
+body.ingame .toolbar .tb.on{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border-color:var(--sea-ink) !important;box-shadow:3px 3px 0 var(--sea-cyan);
+}
+body.ingame .toolbar .tb>b{
+  top:-4px;right:4px;background:var(--sea-deep) !important;color:#FFFFFF !important;
+  border:1.5px solid #FFFFFF !important;border-radius:0;
+  font-size:10px;line-height:14px;min-width:16px;padding:0 4px;
+}
+body.ingame .toolbar .tb.alert{background:#FFE49A !important;color:var(--sea-ink) !important;border-color:var(--sea-ink) !important}
+
+/* ── 8. 모달 시트 (#sheet / .sheet) — 설백색 클래식 윈도우 ── */
+body.ingame #sheet{
+  background:repeating-conic-gradient(rgba(4,20,56,.46) 0 25%, rgba(4,20,56,.26) 0 50%) 0 0 / 4px 4px !important;
+}
+body.ingame .sheet{
+  background:var(--sea-snow) !important;color:var(--sea-ink) !important;
+  border:2px solid var(--sea-ink) !important;border-bottom:0;border-radius:0 !important;
+  box-shadow:0 -12px 36px rgba(4,24,72,.28), 6px 0 0 var(--sea-cyan) !important;
+  padding:0 0 max(14px, env(safe-area-inset-bottom)) !important;
+}
+body.ingame .shead{
+  display:flex;align-items:center;justify-content:space-between;
+  background:
+    repeating-linear-gradient(180deg, rgba(0,174,255,.18) 0 1px, transparent 1px 3px),
+    var(--sea-mist) !important;
+  border-bottom:2px solid var(--sea-ink) !important;
+  padding:9px 14px !important;margin:0 !important;
+}
+body.ingame .shead b{
+  background:var(--sea-snow);padding:2px 10px;border:1px solid var(--sea-line2);
+  font-size:14.5px;color:var(--sea-ink);
+}
+body.ingame .shead .btn,body.ingame .sheet .btn,body.ingame .nc .btn{
+  border-radius:0 !important;border:1.5px solid var(--sea-ink) !important;
+  background:#FFFFFF !important;color:var(--sea-ink) !important;font-weight:700;
+}
+body.ingame .shead .btn:hover,body.ingame .sheet .btn:hover{
+  background:var(--sea-deep) !important;color:#FFFFFF !important;border-color:var(--sea-deep) !important;
+}
+body.ingame .btn.inv{
+  background:var(--sea-ink) !important;color:#FFFFFF !important;
+  border:1.5px solid var(--sea-ink) !important;box-shadow:3px 3px 0 var(--sea-cyan) !important;
+}
+body.ingame .btn.inv:hover{background:var(--sea-deep) !important;border-color:var(--sea-deep) !important}
+body.ingame #sheetBody{padding:12px 14px 4px}
+body.ingame #sheetFoot{padding:6px 14px 0}
+
+body.ingame .nc,body.ingame .li,body.ingame .it,body.ingame .gl,
+body.ingame .mz,body.ingame .card,body.ingame .ledger>div,
+body.ingame .run,body.ingame .plog,body.ingame .rc,
+body.ingame .sec p,body.ingame #diaryLine{border-radius:0 !important}
+
+body.ingame .nc,body.ingame .card,body.ingame .li,body.ingame .it,body.ingame .gl{
+  background:#FFFFFF !important;color:var(--sea-ink) !important;
+  border:1.5px solid var(--sea-line) !important;
+}
+body.ingame .nc p,body.ingame .nc .nt span,body.ingame .nc .dim,
+body.ingame .li .dim,body.ingame .sh,body.ingame .cs,body.ingame .sl,
+body.ingame .log .lt{color:var(--sea-muted) !important}
+body.ingame .sl b,body.ingame .ih{color:var(--sea-ink) !important;background:var(--sea-mist) !important}
+body.ingame .li.sel{background:var(--sea-ink) !important;color:#FFFFFF !important;border-color:var(--sea-ink) !important}
+body.ingame .li.sel .dim{color:#9CEEFF !important}
+body.ingame .nc.zom{background:#07142E !important;color:#FFFFFF !important;border:2px solid #07142E !important;box-shadow:4px 4px 0 var(--sea-cyan)}
+body.ingame .nc.zom p,body.ingame .nc.zom span{color:#D4EEFF !important}
+body.ingame .mz{background:#FFFFFF !important;color:var(--sea-ink) !important;border:1.5px solid var(--sea-line2) !important}
+body.ingame .mz.here{background:var(--sea-mist) !important;border:2px solid var(--sea-deep) !important}
+body.ingame .mz span{border-radius:0;background:var(--sea-ink);color:#FFFFFF}
+body.ingame .bar{height:7px;border-radius:0;background:var(--sea-line)}
+body.ingame .bar i{border-radius:0;background:var(--sea-ink)}
+body.ingame .b-st i{background:var(--sea-deep)}
+body.ingame .b-cold i{background:repeating-linear-gradient(90deg, var(--sea-cyan) 0 4px, var(--sea-deep) 4px 8px)}
+body.ingame #toast{border-radius:0;background:var(--sea-ink);color:#FFFFFF;border:1.5px solid var(--sea-cyan)}
+body.ingame #vote .dlg{border-radius:0;background:var(--sea-snow);color:var(--sea-ink);border:2px solid var(--sea-ink);box-shadow:6px 6px 0 var(--sea-cyan)}
+body.ingame #vote h2.tbar{background:var(--sea-mist);color:var(--sea-ink);border-bottom:2px solid var(--sea-ink);padding:8px 12px}
+
+/* ── 9. PC 와이드스크린 레이아웃 (>= 860px) — 맑은 겨울 바다 수평선 ── */
+@media (min-width:860px){
+  body.ingame{
+    display:flex;align-items:center;justify-content:center;padding:20px;
+    background:
+      linear-gradient(180deg, #9EE2FF 0%, #D9F2FF 36%, #F3FAFF 36.2%, #E2F3FF 100%) !important;
+  }
+  body.ingame #app{
+    width:min(1180px, 96vw);max-width:none;height:min(780px, 94dvh);
+    background:var(--sea-snow);
+    border:2px solid var(--sea-ink);
+    box-shadow:0 24px 60px rgba(7,34,96,.18), 8px 8px 0 var(--sea-deep);
+    position:relative;
+  }
+  body.ingame #game{padding:12px 16px 14px;gap:12px}
+  body.ingame .hdr4{padding:4px 4px 10px}
+  body.ingame .hdr4 .ln4{font-size:18px}
+
+  body.ingame .game-main{
+    display:grid;grid-template-columns:minmax(460px, 1.18fr) minmax(350px, 0.82fr);
+    gap:16px;flex:1;min-height:0;overflow:hidden;
+  }
+  body.ingame .col-stage{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding-right:2px}
+  body.ingame .col-feed{
+    display:flex;flex-direction:column;min-height:0;
+    background:#FFFFFF;border:1.5px solid var(--sea-line2);
+    padding:10px 12px 0;overflow:hidden;
+  }
+  body.ingame .col-feed #pane{background:#FFFFFF;padding:2px 4px 8px}
+
+  body.ingame #locPanel{flex:1;display:flex;flex-direction:column;min-height:240px}
+  body.ingame #locPanel .scenewrap,
+  body.ingame.scene-small #locPanel .scenewrap,
+  body.ingame.scene-big #locPanel .scenewrap{flex:1;height:auto;min-height:260px}
+  body.ingame #sceneSize{display:none}
+  body.ingame.tut #locPanel{flex:1;min-height:220px}
+  body.ingame .col-feed .dock{margin:6px -12px 0;padding:10px 12px}
+
+  body.ingame #sheet{align-items:center;justify-content:center;padding:20px}
+  body.ingame .sheet{
+    width:min(580px, 90vw);max-height:84vh;
+    border:2px solid var(--sea-ink) !important;
+    box-shadow:0 24px 56px rgba(4,24,72,.35), 8px 8px 0 var(--sea-cyan) !important;
+    padding-bottom:14px !important;
+  }
+}
+
+/* ── 10. 절제되고 깊은 겨울 바다 프롤로그 (#prologue) ── */
+#prologue{
+  --p-ink:#07142E;--p-paper:#F8FCFF;--p-cobalt:#0095FF;--p-ice:#7CEBFF;--p-warm:#FFE49A;
+  --p-spring:cubic-bezier(.16, 1, .28, 1);
+  position:fixed !important;inset:0 !important;z-index:40 !important;
+  background:
+    radial-gradient(ellipse at 65% -8%, rgba(92,238,255,.42) 0%, rgba(0,148,255,.2) 34%, transparent 64%),
+    linear-gradient(180deg, #07369C 0%, #041C54 52%, #020E2C 100%) !important;
+  display:flex !important;align-items:center;justify-content:center;
+  padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y:auto;font-family:Galmuri,ui-monospace,monospace !important;-webkit-font-smoothing:none;
+}
+#prologue[hidden]{display:none !important}
+#proBg{position:fixed;inset:0;width:100vw;height:100dvh;image-rendering:pixelated;pointer-events:none;z-index:0;opacity:.78}
+#prologueBody{
+  position:relative;z-index:2;
+  width:min(700px, 100%) !important;min-height:min(520px, calc(100dvh - 40px)) !important;
+  padding:22px 26px 18px !important;
+  border:1.5px solid rgba(124,235,255,.45);
+  background:linear-gradient(180deg, rgba(6,38,112,.56) 0%, rgba(3,16,46,.88) 100%);
+  box-shadow:0 24px 64px rgba(2,14,44,.6);
+  display:flex !important;flex-direction:column !important;justify-content:space-between;gap:14px;
+}
+#prologue.is-secret #prologueBody{border-color:rgba(255,228,154,.55)}
+#prologue .ptabs{display:flex;gap:6px;margin:0 !important;flex:none}
+#prologue .ptabs .tab{
+  flex:1;background:rgba(4,20,56,.82);color:#9AD8FF;
+  border:1.5px solid rgba(124,235,255,.35);border-radius:0 !important;
+  padding:7px 10px;font-size:12.5px;font-weight:700;cursor:pointer;
+}
+#prologue .ptabs .tab.on{background:#FFFFFF;color:#07142E;border-color:#FFFFFF}
+
+#prologue .pg{flex:1;display:flex;flex-direction:column;justify-content:center;padding:8px 4px;animation:proFadeIn 320ms var(--p-spring)}
+@keyframes proFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#prologue .pg.title{align-items:center;text-align:center;gap:12px;cursor:pointer}
+#prologue .pg.title #pcv{width:min(440px, 100%) !important;height:auto !important;border:2px solid #FFFFFF !important;border-radius:0 !important;box-shadow:6px 6px 0 #00AEFF;image-rendering:pixelated}
+#prologue .pg.title h1{margin:6px 0 0;color:#FFFFFF;font-size:clamp(24px, 4vw, 34px) !important;letter-spacing:-.02em}
+#prologue .pg.title .dim{margin:0;color:#FFE49A !important;font-size:14.5px !important}
+#prologue .pg.title .tapme{margin:6px 0 0;color:#9CEEFF !important;font-size:12px !important}
+
+#prologue .pro-head-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+#prologue .pro-av{width:46px;height:46px;flex:none;border:2px solid #FFFFFF;background:#07142E;overflow:hidden}
+#prologue .pro-av img{width:100%;height:100%;image-rendering:pixelated;display:block}
+#prologue .ptag{display:inline-block !important;background:#0095FF !important;color:#FFFFFF !important;border:0 !important;border-radius:0 !important;padding:3px 11px !important;font-size:12.5px !important;font-weight:700 !important;margin-bottom:0 !important}
+#prologue .pg.secret .ptag{background:#FFE49A !important;color:#07142E !important}
+#prologue .pro-eyes-only{font-size:11.5px;color:#FFE49A;opacity:.9}
+
+#prologue .pg .pt{margin:0;max-width:60ch;font-size:clamp(16px, 2.2vw, 18.5px) !important;line-height:1.95 !important;color:#F4FAFF !important;word-break:keep-all;cursor:pointer}
+#prologue .pg .pt > span{display:block;margin-bottom:8px;opacity:0;transform:translateY(6px);animation:proLineIn 440ms var(--p-spring) forwards}
+#prologue .pg .pt > span:nth-child(1){animation-delay:60ms}
+#prologue .pg .pt > span:nth-child(2){animation-delay:300ms}
+#prologue .pg .pt > span:nth-child(3){animation-delay:540ms}
+#prologue .pg .pt > span:nth-child(4){animation-delay:780ms}
+#prologue .pg .pt > span:nth-child(5){animation-delay:1020ms}
+@keyframes proLineIn{to{opacity:1;transform:none}}
+#prologue .pg .pt > span.pro-quote{color:#FFE49A !important;font-size:clamp(19px, 2.7vw, 22px) !important;font-weight:700;padding-left:12px;border-left:3px solid #FFE49A;margin:10px 0}
+#prologue .pg.secret .pt{border:1px dashed rgba(255,228,154,.45);padding:16px 18px;background:rgba(255,228,154,.04)}
+#prologue .pg.secret .pt > span:last-child{font-size:12.5px !important;color:#9CEEFF !important;margin-top:10px}
+
+#prologue .pg.pick{justify-content:flex-start;gap:8px;overflow-y:auto}
+#prologue .pg.pick .sh{font-size:12px;font-weight:700;color:#9CEEFF;margin:10px 0 4px;padding-left:8px;border-left:3px solid #00AEFF}
+#prologue .pg.pick .list{display:flex;flex-direction:column;gap:7px}
+#prologue .pg.pick .li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:10px 13px;background:rgba(4,24,72,.8);color:#F4FAFF;border:1.5px solid rgba(124,235,255,.35);border-radius:0 !important;cursor:pointer}
+#prologue .pg.pick .li.sel{background:#FFFFFF !important;color:#07142E !important;border-color:#FFFFFF !important;box-shadow:4px 4px 0 #00AEFF}
+#prologue .pg.pick .li .dim{font-size:12px;color:#9AD8FF}
+#prologue .pg.pick .li.sel .dim{color:#0B46B8;font-weight:700}
+#prologue #firstLine{width:100%;background:rgba(3,16,46,.9);color:#FFFFFF;border:1.5px solid rgba(124,235,255,.5);border-radius:0 !important;padding:10px 12px;font-size:14.5px;outline:none}
+#prologue .btn.go{margin-top:10px;width:100%;background:#FFFFFF !important;color:#07142E !important;border:2px solid #07142E !important;border-radius:0 !important;box-shadow:5px 5px 0 #00AEFF !important;padding:12px 16px !important;font-size:15.5px !important;font-weight:700 !important;cursor:pointer}
+#prologue .btn.go:hover{background:#00AEFF !important;color:#07142E !important}
+
+#prologue .pnav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid rgba(124,235,255,.25);flex:none}
+#prologue .pnav .btn{border-radius:0 !important;padding:6px 14px !important;min-height:34px !important;font-size:13px !important;font-weight:700 !important;border:1.5px solid rgba(124,235,255,.55) !important;background:rgba(4,20,56,.85) !important;color:#FFFFFF !important;cursor:pointer}
+#prologue .pnav .btn.inv{background:#FFFFFF !important;color:#07142E !important;border-color:#FFFFFF !important;box-shadow:3px 3px 0 #00AEFF !important}
+#prologue .pnav .btn:disabled{opacity:.3;cursor:default}
+#prologue .pdots{display:flex;gap:5px;align-items:center}
+#prologue .pdots i{display:block;width:14px;height:3px;border-radius:0 !important;background:rgba(124,235,255,.28);border:0 !important;transition:width 220ms var(--p-spring)}
+#prologue .pdots i.on{width:26px;background:#FFE49A !important}
+
+@media (max-width:560px){
+  #prologue{padding:8px}
+  #prologueBody{padding:16px 14px 12px !important;min-height:calc(100dvh - 16px) !important}
+  #prologue .pdots i{width:9px}
+  #prologue .pdots i.on{width:18px}
+  #prologue .pg.pick .li{flex-direction:column;align-items:flex-start;gap:3px}
+}
+
+
+/* ── taste-skill 마무리: 정교한 마이크로 인터랙션(--ease / 150ms / 90ms) & 모서리 정돈 ── */
+body.ingame #app{border-radius:0 !important}
+body.ingame .toolbar .tb,
+body.ingame .btn,
+body.ingame .li,
+body.ingame .mz,
+body.ingame .qc,
+body.ingame .hdr4 .ib,
+body.ingame #me{
+  transition:transform 150ms cubic-bezier(.2,.8,.2,1), background-color 150ms cubic-bezier(.2,.8,.2,1), color 150ms cubic-bezier(.2,.8,.2,1), border-color 150ms cubic-bezier(.2,.8,.2,1), box-shadow 150ms cubic-bezier(.2,.8,.2,1);
+}
+body.ingame .toolbar .tb:hover,
+body.ingame .btn:hover,
+body.ingame .li:hover,
+body.ingame .mz:hover{transform:translateY(-1px)}
+body.ingame .toolbar .tb:active,
+body.ingame .btn:active,
+body.ingame .li:active{transform:translateY(1px);transition-duration:90ms}
+
+/* 인트로/타이틀 상단 겨울 바다 수면광(caustics) 은은한 일렁임 */
+#lobby.cine-stage::before{
+  content:'';position:absolute;left:-10%;right:-10%;top:-18%;height:42%;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 32% 40%, rgba(124,235,255,.32) 0%, transparent 56%),
+    radial-gradient(ellipse at 68% 30%, rgba(56,216,255,.28) 0%, transparent 52%);
+  animation:seaCaustic 9s ease-in-out infinite alternate;
+}
+@keyframes seaCaustic{
+  0%{transform:translateX(-2%) scaleY(1);opacity:.72}
+  100%{transform:translateX(3%) scaleY(1.08);opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  #lobby.cine-stage::before{animation:none}
+}
+
+
+/* ── 시트 열기·닫기·전환 모션 (#sheet) ── */
+body.ingame #sheet{
+  display:flex !important;
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transition:opacity 240ms cubic-bezier(.16, 1, .28, 1), visibility 0s linear 0s;
+}
+body.ingame #sheet[hidden]{
+  display:flex !important;
+  opacity:0 !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+  transition:opacity 180ms ease, visibility 0s linear 180ms;
+}
+body.ingame #sheet .sheet{
+  transform:translateY(0) scale(1) rotate(0deg);
+  opacity:1;
+  transition:transform 320ms cubic-bezier(.16, 1, .28, 1), opacity 220ms ease;
+  will-change:transform, opacity;
+}
+body.ingame #sheet[hidden] .sheet{
+  transform:translateY(34px) scale(0.98);
+  opacity:0;
+  transition:transform 180ms cubic-bezier(.4, 0, 1, 1), opacity 160ms ease;
+}
+@media (min-width:860px){
+  body.ingame #sheet[hidden] .sheet{
+    transform:translateY(18px) scale(0.94) rotate(-1.4deg);
+  }
+}
+
+/* 시트 간 전환 & 열릴 때 내용 슬라이드 + 타이틀바 시안 광택 스윕 */
+body.ingame #sheet .shead{position:relative;overflow:hidden}
+body.ingame #sheet .shead::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg, transparent 20%, rgba(108,235,255,.32) 50%, transparent 80%);
+  transform:translateX(-120%);
+}
+body.ingame #sheet.is-swap .shead::after{
+  animation:sheetSweep 460ms cubic-bezier(.16, 1, .28, 1);
+}
+@keyframes sheetSweep{
+  from{transform:translateX(-120%)}
+  to{transform:translateX(120%)}
+}
+body.ingame #sheet.is-swap #sheetBody{
+  animation:sheetBodyIn 280ms cubic-bezier(.16, 1, .28, 1);
+}
+@keyframes sheetBodyIn{
+  from{opacity:0;transform:translateX(16px)}
+  to{opacity:1;transform:none}
+}
+body.ingame #sheet.is-swap #sheetBody > *{
+  animation:sheetItemIn 300ms cubic-bezier(.16, 1, .28, 1) both;
+}
+body.ingame #sheet.is-swap #sheetBody > *:nth-child(2){animation-delay:30ms}
+body.ingame #sheet.is-swap #sheetBody > *:nth-child(3){animation-delay:60ms}
+body.ingame #sheet.is-swap #sheetBody > *:nth-child(4){animation-delay:90ms}
+body.ingame #sheet.is-swap #sheetBody > *:nth-child(5){animation-delay:120ms}
+@keyframes sheetItemIn{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:none}
+}
+@media (prefers-reduced-motion:reduce){
+  body.ingame #sheet,
+  body.ingame #sheet .sheet,
+  body.ingame #sheet.is-swap .shead::after,
+  body.ingame #sheet.is-swap #sheetBody,
+  body.ingame #sheet.is-swap #sheetBody > *{transition:none !important;animation:none !important}
+}
+
 </style>
 </head>
 <body>
@@ -1590,17 +2292,22 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
       <div class="lc"><div id="locTitle" class="ln4"></div><div class="lm"><span class="ldot"></span><span id="locClock"></span></div></div>
       <button id="me" data-sheet="status" aria-label="내 상태 자세히"></button>
     </header>
-    <div id="coach" hidden></div>
+    <div class="game-main">
+      <div class="col-stage">
+        <div id="coach" hidden></div>
     <section id="locPanel">
       <div class="scenewrap" id="scenewrap" data-act="sceneToggle" title="장면 크기 바꾸기"><canvas id="scene"></canvas><canvas id="snow" aria-hidden="true"></canvas><div id="tags"></div><div id="hots"></div><div id="stageBadge"></div><div id="tachie"></div><div id="dlg" data-act="dlgNext" hidden></div><button id="mini" data-sheet="map" aria-label="지도 열기"></button><div id="pausebar" hidden></div><span id="sceneSize" aria-hidden="true"></span></div>
       <p id="locDesc"></p>
     </section>
     <div id="prompt" hidden></div>
     <div id="goalbar"></div>
-    <div id="seg" role="tablist"></div>
+        <div id="task" class="taskbar" hidden></div>
+      </div>
+      <div class="col-feed">
+        <div id="seg" role="tablist"></div>
     <ol id="pane" aria-live="polite"></ol>
     <div id="quick"></div>
-    <div id="task" class="taskbar" hidden></div>
+    
     <div class="dock">
     <form id="sayForm" class="inputbar" autocomplete="off"><button type="button" id="chan" data-act="sigs"></button><input id="say" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="말하기"><button class="btn inv" id="sayBtn">전송</button></form>
     <footer class="toolbar">
@@ -1611,6 +2318,8 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
       <button id="bLog" class="tb" data-sheet="log"></button>
       <button id="bDev" class="tb" data-sheet="dev" hidden></button>
     </footer>
+    </div>
+      </div>
     </div>
   </section>
   <div id="vote" hidden></div>
@@ -2108,6 +2817,160 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
     if (coach.hidden) { lastStep = 0; lastChapterCode = ''; return; }
     enhanceCoach();
   }).observe(coach, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+})();
+</script>
+
+<script>
+(() => {
+  const pro = document.getElementById('prologue');
+  const body = document.getElementById('prologueBody');
+  if (!pro || !body) return;
+
+  const AV_REN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAACkElEQVR4Xu2YXY6CQBCEceO9xJOJJ0NP5qZIPra27fkBXnywEqKLQ091UdPTs6dhGF7DB+Png7kt+BI8iq+CR/FV8Ci+Ch7FbgXHcTw0t56fpqkZZzfBx+OxENREe8kSo4YqQSaGhJNxUj5OqvRCBFskmwpqcg/CqwE+SRybISbdes3nWrZZdrrHJPM8D8/nc7hcLm/EI5x8pnIpuaaCAgFRy7O+3W5dHhQBJeTKC56wwy2kfrB6jeP4mqZp+fRrnueXoM9aDD3DWMXxsfwW7+k+vWqToAYSiIkcFuxtIj0rUg7FIOmYYBRDqnYRhGQ2URbDlYkEI0hQnxBG6R/3BcjKCZ64Xq//aqA8iE/xKh7VAsJnJcQqQG1dvSmm0RcoggpkmL1ewcehQlSipCL+9ecExp9hSslABV9F+k3K6UJdlRYBlfgtvhFXWOA5nqWUMQ7w99kDMlkGjbvf7+sricU7Kzcar5hMlu0cuqfYxe0Sw2alomXuGohXi0HpqmEhyLKPqxFv7SFKzBJIoORrsBCk+JJRLJpZLTuCHnXBSV/cc6UyovtaQNHMvnVFD7Mgor9YUKVYjnUvllkhF+sg+6jGyPi9yBadnle8HnIL4lbj25q+R4+0amLNc7JQy3MRWuLp4qBY1kj2Lh68vZUc9isSdJJOxpNqkWQB7kXaLMRtx7cjCDlJb6e8rh4lV1SwpIqXISb3kuT9obdge17tWgezRrEFTUiTEXvBUi3dS/KNYMtTGUo7UbYzbV3JJ9rq7BjJYagXXuRboBYWmwTDWvu8sz1S70pHgFLnTZuf2WBVUNBW5ie32Jv1YouSGeJ/K9bMvLv2Q9IWg3tJ2qJk5Wz0RzC2+HtJUoJax9GeA9svQNQ0T/QRjREAAAAASUVORK5CYII=";
+  const AV_AKECHI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAADgUlEQVR4Xq2YCa7iMBBECfr3IpyMcLLAyTIqi5ep9G8vYaakKMRruXczXS6XbVmWi/B6vcp7nufydqhPj/q83+ewjt564ljAHPZkPd632+3yfD5L/09GJgPkIjTfyQuQc/L+2/dkfm3da8omkV4mtRrY1Mm3kElaUhSu8TTfIEqBDZG6q7QFNOFIJRhtJNsgtjnJaKsIISPgYNz7/S7N+h5S8YidZmMy1fVIOqTmnzMqRWp4a82w3QaRBIBgdLpo49hgk2BUtYhFCWQ27LbXsvEsMkR7/qXimtsLOlVP3W5vPc9txUqQ2mBGEnt6PB4HCWUONOIUo7Y45CTRjlB1K8h6sI6HiKbTwrUlATdsgVNjwLE/c5pM5T0zcQx5MQuSHzPiUcocqJaBXDB+iBgLUwnWNouhIkO0rZZ6a/N9n2KDmZqdpMeu2liXWCweaiR7Hq95h1zcAovhzXpv2/bLnjy2QczfPj/aYvZdCPZc3skB2hR21nVN05ojBmUPV5lzocFig63gnEHj2YCF9K1nxEM1Tg6nd3YIooTeO8GMpNuSL6b2+/2eOpOHIFQb053IRc91LXo1M83zvCEFTz0xmMreokPVpDVN0x7M3SO1vqdLEfWA7glAQCibSPLojqLfy7Lsvz/3lm0E67qW8cLn8Pva6nPQz/rsqXHqEySFnZCT1GDfQIvEDTJoHuM0h4c2vfVABnKQYp+dIB2Q4eQuxWyjHiABEeBE0JYT1r58HyQICQE1uQRZWBueAVpx6aMdpM0haIdg4RElFdXDBt/CSUT7yyQHH1S8B2p5pAKupyxPd99CnkjYABQdauf6EIsKPLhUM+rMquUYSL8B8Y3DuwDUR2jR/iJMG4T3aiaLabTF+u8snBzS05ouAO1FTDwIxg3SQTj4n8DRYqiBA3bnmIorV5Clqt5YAZtD8qRRUhzqjJnLJQ2usUp2aGH1t8bU4OSEGjnUmZETpk+wbFYiFAaj1UqE5ruN47kN5f2VIF6lRfRk0uJ0tf4WIBeL1xFyYDg7xMzSA0E3ZqaRnA5E8pATe4gVSA2etnwOlc4oioq5J8SIn0Hq9r96VftllyK1eRbJMsYQOOlZxJKJKsSLCq/r2CeLdS1MWoQU8y9eGsMTsc5T6Jm4CkouFjH+WRfZMzk4/kMAMQ7taXLkQhVxqGa4qRH3RuAXIOCk1d+67PfwByuIyPvbvEQbAAAAAElFTkSuQmCC";
+
+  const bg = document.createElement('canvas');
+  bg.id = 'proBg'; bg.width = 320; bg.height = 180;
+  bg.setAttribute('aria-hidden', 'true');
+  pro.insertBefore(bg, body);
+  const g = bg.getContext('2d');
+  const flakes = Array.from({ length: 64 }, () => ({
+    x: Math.random() * 320, y: Math.random() * 180,
+    vy: 0.18 + Math.random() * 0.34, vx: -0.12 - Math.random() * 0.14,
+    s: Math.random() < 0.2 ? 2 : 1,
+  }));
+  let raf = 0;
+  function drawProBg() {
+    if (pro.hidden) { raf = 0; return; }
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, 320, 180);
+    g.fillStyle = 'rgba(235,248,255,0.78)';
+    for (const f of flakes) {
+      f.y += f.vy; f.x += f.vx;
+      if (f.y > 180) { f.y = -2; f.x = Math.random() * 320; }
+      if (f.x < 0) f.x = 320;
+      g.fillRect(f.x | 0, f.y | 0, f.s, f.s);
+    }
+    raf = requestAnimationFrame(drawProBg);
+  }
+  function ensureProBg() { if (!pro.hidden && !raf) raf = requestAnimationFrame(drawProBg); }
+
+  let enhancing = false;
+  function enhancePrologue() {
+    if (enhancing || pro.hidden) return;
+    enhancing = true;
+    const pg = body.querySelector('.pg');
+    const isSecret = !!(pg && pg.classList.contains('secret'));
+    pro.classList.toggle('is-secret', isSecret);
+
+    if (pg && !pg.classList.contains('title') && !pg.classList.contains('pick') && !pg.classList.contains('wait')) {
+      const tagEl = pg.querySelector('.ptag');
+      if (tagEl && !pg.querySelector('.pro-head-row')) {
+        const tagText = (tagEl.textContent || '').trim();
+        const head = document.createElement('div');
+        head.className = 'pro-head-row';
+        if (tagText.includes('렌')) head.innerHTML = `<div class="pro-av"><img src="${AV_REN}" alt="렌"></div>`;
+        else if (tagText.includes('아케치')) head.innerHTML = `<div class="pro-av"><img src="${AV_AKECHI}" alt="아케치"></div>`;
+        tagEl.replaceWith(head);
+        head.appendChild(tagEl);
+        if (isSecret) {
+          const badge = document.createElement('span');
+          badge.className = 'pro-eyes-only';
+          badge.textContent = '내 화면에만 보입니다';
+          head.appendChild(badge);
+        }
+      }
+      pg.querySelectorAll('.pt > span').forEach((sp) => {
+        const t = (sp.textContent || '').trim();
+        if (t.startsWith('“') || t.startsWith('"')) sp.classList.add('pro-quote');
+      });
+    }
+    enhancing = false;
+  }
+
+  new MutationObserver(() => {
+    if (pro.hidden) { pro.classList.remove('is-secret'); return; }
+    ensureProBg();
+    enhancePrologue();
+  }).observe(pro, { attributes: true, attributeFilter: ['hidden'] });
+
+  new MutationObserver(() => {
+    if (!pro.hidden) enhancePrologue();
+  }).observe(body, { childList: true });
+
+  document.addEventListener('keydown', (e) => {
+    if (pro.hidden) return;
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') {
+      const nxt = body.querySelector('.pnav [data-pg="1"]');
+      if (nxt) { e.preventDefault(); nxt.click(); }
+    } else if (e.key === 'ArrowLeft') {
+      const prv = body.querySelector('.pnav [data-pg="-1"]:not(:disabled)');
+      if (prv) { e.preventDefault(); prv.click(); }
+    }
+  });
+})();
+</script>
+
+<script>
+(() => {
+  const sheet = document.getElementById('sheet');
+  const title = document.getElementById('sheetTitle');
+  if (!sheet || !title) return;
+
+  let sCtx = null;
+  function sheetSfx(open) {
+    const snd = document.getElementById('sndBtn');
+    if (snd && snd.getAttribute('aria-pressed') === 'false') return;
+    try {
+      const A = window.AudioContext || window.webkitAudioContext;
+      if (!A) return;
+      if (!sCtx) sCtx = new A();
+      if (sCtx.state === 'suspended') return;
+      const o = sCtx.createOscillator(), g = sCtx.createGain();
+      o.type = 'triangle';
+      const now = sCtx.currentTime;
+      o.frequency.setValueAtTime(open ? 340 : 520, now);
+      o.frequency.exponentialRampToValueAtTime(open ? 660 : 240, now + 0.085);
+      g.gain.setValueAtTime(0.032, now);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.095);
+      o.connect(g); g.connect(sCtx.destination);
+      o.start(now); o.stop(now + 0.1);
+    } catch (_) {}
+  }
+
+  let swapTimer = 0, lastTitle = '', wasHidden = sheet.hidden;
+  function triggerSwap() {
+    sheet.classList.remove('is-swap');
+    void sheet.offsetWidth;
+    sheet.classList.add('is-swap');
+    clearTimeout(swapTimer);
+    swapTimer = setTimeout(() => sheet.classList.remove('is-swap'), 480);
+  }
+
+  new MutationObserver(() => {
+    if (sheet.hidden !== wasHidden) {
+      wasHidden = sheet.hidden;
+      if (!sheet.hidden) {
+        lastTitle = title.textContent || '';
+        triggerSwap();
+        sheetSfx(true);
+      } else {
+        sheetSfx(false);
+      }
+    }
+  }).observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
+
+  new MutationObserver(() => {
+    if (!sheet.hidden) {
+      const cur = title.textContent || '';
+      if (cur && cur !== lastTitle) {
+        lastTitle = cur;
+        triggerSwap();
+        sheetSfx(true);
+      }
+    }
+  }).observe(title, { childList: true, characterData: true, subtree: true });
 })();
 </script>
 </body>
