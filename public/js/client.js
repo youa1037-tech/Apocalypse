@@ -26,6 +26,7 @@ const ERRS = {
   doorBroken: '옥상 문이 부서졌다. 판자로 먼저 고쳐야 한다.', needPlank: '판자가 있어야 한다.', notNow: '지금은 그럴 틈이 없다.', doorFull: '더 덧댈 자리가 없다.',
   zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
+  penWaiting: '펜을 내밀었다. 상대가 고를 때까지 기다린다.', notOffered: '내민 펜이 없다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
   tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
@@ -485,7 +486,7 @@ const ui = {
   },
   renderTabs(v) {
     if (!this.host.local) return;
-    const urgent = (r) => { const x = this.host.view(r); return (x.zone.zombie && x.zone.zombie.st === 'warn') || x.tug || (x.me.task && x.me.task.blockedBy); };
+    const urgent = (r) => { const x = this.host.view(r); return (x.zone.zombie && x.zone.zombie.st === 'warn') || x.tug || (x.me.task && x.me.task.blockedBy && !(x.me.penTurn && x.me.penTurn.mine)) || (x.me.penTurn && !x.me.penTurn.mine); };
     this.set('tabs', ['ren', 'akechi'].map((r) => `<button class="tab${r === this.role ? ' on' : ''}" data-role="${r}">${NAMES[r]}${urgent(r) && r !== this.role ? ' <b class="bang">!</b>' : ''}</button>`).join('') +
       `<button class="tab dev" data-sheet="dev">도구</button>`);
     void v;
@@ -760,7 +761,7 @@ const ui = {
       if (P2.down || P2.legLost || m.supporting) bs.push(cmd(m.supporting ? '부축 그만' : P2.legLost ? '부축해 이동' : '부축하기', 'support'));
       out.push(card(esc(NAMES[P2.role]), '곁에 있다', `${P2.status && P2.status.length ? `<div class="sts">${this.tags(P2.status)}</div>` : ''}${obs.length ? `<p>${esc(obs.join(' · '))}</p>` : ''}`, bs, '', this.avatar(P2.role)));
     } else if (P2.rel === 'glass' && P2.zone) {
-      out.push(card(esc(NAMES[P2.role]), '창 너머', '', [btn('손짓', 'data-act="sigs"'), cmd('창 두드리기', 'knock'), btn('창틀', 'data-sheet="bag"')], '', this.avatar(P2.role)));
+      out.push(card(esc(NAMES[P2.role]), '창 너머', '', [btn('손짓', 'data-act="sigs"'), cmd('창 두드리기', 'knock'), cmd('두 번', { type: 'knock', n: 2 }), btn('창틀', 'data-sheet="bag"')], '', this.avatar(P2.role)));
     } else if (!(m.lost && m.lost.who === P2.role)) {
       const bs = [cmd(`${NAMES[P2.role]} 부르기`, 'shout')];
       out.push(card(esc(NAMES[P2.role]), `보이지 않는다 · 마지막 ${esc(zname(P2.lastSeen.zone))} ${clock(P2.lastSeen.t)}`, v.radio ? '<p class="dim">무전은 닿는다.</p>' : '', bs, ' far', this.avatar(P2.role)));
@@ -772,7 +773,7 @@ const ui = {
     if (v.zone.frost) T('창의 서리 글씨', `「${v.zone.frost.text}」 · ${v.zone.frost.mine ? '내가 쓴 것' : '유리 너머에서 쓴 것'} · ${Math.ceil(v.zone.frost.left)}분 뒤 녹는다`, []);
     if (v.zone.carvings && v.zone.carvings.length) T(zid === 'dorm' ? '벽의 새김' : '배수관 옆 새김', v.zone.carvings.slice(-3).map((c) => `「${c.text}」 ${c.day}일째 ${NAMES[c.by]}`).join(' · '), []);
     if (zid === 'pharmacy') T('조제대', (m.brew || []).some((b) => b.ok) ? '만들 수 있는 약이 있다' : '재료가 모자라다', [btn('조제대 보기', 'data-sheet="act"', ' inv')]);
-    if (zid === 'eaves') { if (!m.pipe) T('배수관', '', [cmd('뒤를 확인', 'pipe')]); T('숙직실 창', '', [cmd('두드리기', 'knock'), btn('창틀 보기', 'data-sheet="bag"')]); }
+    if (zid === 'eaves') { if (!m.pipe) T('배수관', '', [cmd('뒤를 확인', 'pipe')]); T('숙직실 창', '', [cmd('두드리기', 'knock'), cmd('두 번 두드리기', { type: 'knock', n: 2 }), btn('창틀 보기', 'data-sheet="bag"')]); }
     if (zid === 'checkpoint') {
       const bs = [];
       if (v.checkpointOpen && !m.passed) bs.push(cmd('검사 받기', 'inspect', ' inv'));
@@ -841,6 +842,16 @@ const ui = {
     else if (v.tug) {
       html = `<p><b>${esc(iname(v.tug.item))}</b>에 두 손이 동시에 닿았다.${v.tug.mine === 'keep' ? ' 놓지 않고 버틴다.' : ''}</p>
         <div class="row"><button class="btn" data-cmd="tugRelease">놓기</button><button class="btn" data-cmd="tugGive">건네기</button><button class="btn inv" data-cmd="tugKeep">계속 쥐기</button></div>`;
+    } else if (m.penTurn && !m.penTurn.mine) {
+      // 막고 있던 서명의 펜이 내 쪽으로 돌아왔다 — 이제 내가 고른다
+      const pn = NAMES[v.partner.role];
+      html = `<p><b>${esc(j(pn, '이'))}</b> 펜을 돌려 내 쪽으로 내민다. 말은 없다. <span class="dim">${secs(m.penTurn.left)}초</span></p>
+        <div class="row wrap"><button class="btn inv" data-cmd='${jcmd({ type: 'penAnswer', a: 'write' })}'${m.penTurn.canWrite ? '' : ' disabled'}>내 이름부터 쓴다</button><button class="btn" data-cmd='${jcmd({ type: 'penAnswer', a: 'let' })}'>종이에서 손을 뗀다</button><button class="btn" data-cmd='${jcmd({ type: 'penAnswer', a: 'hold' })}'>계속 누른다</button></div>`;
+    } else if (m.penTurn && m.penTurn.mine) {
+      html = `<p>펜을 ${esc(NAMES[v.partner.role])} 쪽으로 돌려 내밀었다. 이제 ${esc(j(NAMES[v.partner.role], '이'))} 고를 차례다. <span class="dim">${secs(m.penTurn.left)}초</span></p>`;
+    } else if (m.task && m.task.blockedBy && m.task.kind === 'sign') {
+      const pn = NAMES[v.partner.role];
+      html = `<p><b>${esc(j(m.task.blockedBy, '이'))}</b> 종이를 누르고 있다. 펜이 멈춘다.</p><div class="row wrap"><button class="btn" data-cmd="yield">펜을 놓는다</button><button class="btn inv" data-cmd="pull">뿌리친다</button><button class="btn" data-cmd="turnPen">펜을 ${esc(pn)} 쪽으로 돌린다</button></div>`;
     } else if (m.task && m.task.blockedBy) {
       const what = m.task.kind === 'lastChoice' ? '손목을 붙잡고 있다' : m.task.kind === 'sign' ? '종이를 누르고 있다' : m.task.kind === 'move' ? '팔을 붙잡고 있다' : '문을 밀고 있다';
       html = `<p><b>${esc(j(m.task.blockedBy, '이'))}</b> ${what}.</p><div class="row"><button class="btn" data-cmd="yield">놓고 물러나기</button><button class="btn inv" data-cmd="pull">뿌리치기</button></div>`;
@@ -963,6 +974,7 @@ const ui = {
       if ((key === 'sayRadio' || key === 'signalRadio') && e.a.who !== v.role) snd = snd || 'radio';
       else if (key === 'replayLine' || key === 'bcastTail' || /^nSos/.test(key)) snd = snd || 'radio';
       else if (key.startsWith('knock.')) snd = snd || 'knock';
+      else if (key.startsWith('knock2.')) snd = snd || 'knock2';
       else if (key.startsWith('lockDone.') || key.startsWith('unlockDone.')) snd = snd || 'latch';
       else if (key === 'paBusHere' || key === 'paBusHere1') snd = 'engineIn';
       else if (key === 'paBusGone' || key === 'paBusGone1' || key.startsWith('board.')) snd = 'engineOut';
@@ -973,7 +985,7 @@ const ui = {
       if (v.phase === 'result' && v.result && v.result.end && (v.result.end.reason === 'bus' || v.result.end.reason === 'stay')) { flash = true; snd = 'engineOut'; }
       this.phaseSeen = v.phase;
     }
-    if (snd === 'radio') SFX.radio(); else if (snd === 'knock') SFX.knock(); else if (snd === 'latch') SFX.latch();
+    if (snd === 'radio') SFX.radio(); else if (snd === 'knock') SFX.knock(); else if (snd === 'knock2') { SFX.knock(); setTimeout(() => SFX.knock(), 260); } else if (snd === 'latch') SFX.latch();
     else if (snd === 'engineIn') SFX.engine(false); else if (snd === 'engineOut') SFX.engine(true);
     const z = v.zone && v.zone.zombie;
     if (z && z.st === 'warn' && v.phase === 'play' && !v.paused) { const now = Date.now(); if (!this.pulseAt || now - this.pulseAt > 1000) { this.pulseAt = now; SFX.pulse(); } }
@@ -1201,8 +1213,8 @@ const ui = {
       row({ type: 'showWound' }, '상처 보여 주기', '같은 곳이나 창 너머에서 보인다');
       if (!m.sleeveDown) row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
     }
-    if (z === 'eaves' || z === 'dorm') row({ type: 'knock' }, '창 두드리기', '소리가 난다');
-    if (z === 'roof' || z === 'dorm') row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다');
+    if (z === 'eaves' || z === 'dorm') { row({ type: 'knock' }, '창 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'roof' || z === 'dorm') { row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
     if (v.zone.zombie && v.zone.zombie.of === v.partner.role) {
       const zb = v.zone.zombie, pn = NAMES[v.partner.role];
       if (!zb.muzzled && m.canMuzzle) row({ type: 'muzzle' }, `${pn}에게 입마개 씌우기`, zb.st === 'stun' ? '지금 · 비틀거린다' : '밀어내 비틀거릴 때만 · 위험');
@@ -1273,6 +1285,7 @@ const ui = {
         <form id="noteForm" class="say"><input id="note" maxlength="120" autocomplete="off" placeholder="쪽지 내용 (${secs(CFG.DUR.note)}초)"><button class="btn">쪽지 쓰기</button></form>${['eaves', 'dorm'].includes(v.me.zone) ? `
         <div class="sh">창 서리</div>
         <form id="frostForm" class="say"><input id="frostIn" maxlength="${CFG.FROST_MAX}" autocomplete="off" placeholder="유리 너머에 보일 말 (${CFG.FROST_MAX}자)"><button class="btn">서리에 쓰기</button></form>
+        <div class="row wrap"><button type="button" class="btn sm" data-cmd='${esc(JSON.stringify({ type: 'frost', text: '두 번이면 나야' }))}'>「두 번이면 나야」</button></div>
         <div class="sh">${v.me.zone === 'dorm' ? '숙직실 벽' : '배수관 옆 벽'}</div>
         <form id="carveForm" class="say"><input id="carveIn" maxlength="${CFG.CARVE_MAX}" autocomplete="off" placeholder="오래 남을 한 줄 (${CFG.CARVE_MAX}자 · ${secs(CFG.CARVE_DUR)}초)"><button class="btn">새기기</button></form>` : ''}`,
     };

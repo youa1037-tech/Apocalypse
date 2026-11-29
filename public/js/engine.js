@@ -64,6 +64,7 @@ export const CFG = {
   FROST_MAX: 8, FROST_MIN: 6,  // 서리 글씨: 최대 글자 수 · 녹기까지(게임 분)
   CARVE_MAX: 20, CARVE_DUR: 2, // 벽 새김: 최대 글자 수 · 걸리는 시간
   // 렌 · 아케치 특기
+  PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
   PAINKILLER: 30,          // 진통제: 기력 회복량
@@ -183,6 +184,11 @@ export const PERCEIVE = {
   lockDone:     P({ self: 'self', same: 'see', door: 'hear' }),
   unlockDone:   P({ self: 'self', same: 'see', door: 'hear' }),
   knock:        P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
+  knock2:       P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
+  penTurn:      P({ self: 'self', same: 'see' }),
+  penWrite:     P({ self: 'self', same: 'see' }),
+  penLet:       P({ self: 'self', same: 'see' }),
+  penHold:      P({ self: 'self', same: 'see' }),
   showWound:    P({ self: 'self', same: 'see', glass: 'see' }),
   sleeve:       P({ self: 'self', same: 'see' }),
   zAppear:      P({ self: 'self', same: 'see', glass: 'see', near: 'hear' }),
@@ -287,7 +293,7 @@ export const PERCEIVE = {
 // 기억에 남는(함께 목격 카드 후보) 사건
 const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'inspectFail', 'signDone', 'pullWin', 'pullLose', 'block', 'zDown', 'push', 'cover',
   'showWound', 'give', 'inject', 'lockDone', 'tugEnd', 'diagShared', 'symptom', 'restrict', 'zMuzzle', 'zTie']);
-const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
+const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'knock2', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
 
 // ── 물건 ───────────────────────────────────────────────────
 export const ITEM_USE = {
@@ -566,6 +572,22 @@ function cancelTask(s, r) {
   if (p.task.blockedBy) { const b = s.players[p.task.blockedBy]; b.blocking = null; }
   p.task = null; p.autoGuard = false;
 }
+const KNOCK_PACT_RE = /(두|2)\s*번/;
+// 펜을 돌려 내민 것에 대한 대답: write(자기 이름부터) · let(종이에서 손을 뗀다) · hold(계속 누른다 / 끝내 안 잡는다)
+function resolvePenTurn(s, ans, timeout) {
+  const pt = s.penTurn; if (!pt) return;
+  s.penTurn = null;
+  const a = s.players[pt.from], b = s.players[pt.to];
+  if (a.task && a.task.kind === 'sign') a.task = null;
+  if (b.blocking === pt.from) b.blocking = null;
+  s.flags = s.flags || {};
+  if (s.flags.signBlocked && !s.flags.signOutcome) s.flags.signOutcome = ans === 'write' ? 'turnWrote' : ans === 'let' ? 'turnLet' : 'turnHeld';
+  s.flags.penTurn = { from: pt.from, to: pt.to, ans, timeout: !!timeout, day: dayOf(s.t) };
+  if (ans === 'write') {
+    emit(s, 'penWrite', pt.to, b.zone, { to: pt.from });
+    startTask(s, pt.to, 'sign', CFG.DUR.sign, {}, { interruptible: true });
+  } else emit(s, ans === 'let' ? 'penLet' : 'penHold', pt.to, b.zone, { to: pt.from, timeout: !!timeout });
+}
 function releaseBlock(s, r) {
   const p = s.players[r];
   if (!p.blocking) return;
@@ -614,6 +636,10 @@ function step(s, d) {
   for (const r of ROLES) stepPlayer(s, r, d);
   for (const z of Object.values(s.zombies)) stepZombie(s, z, d);
   stepNoise(s, d);
+  if (s.penTurn) {
+    const pt = s.penTurn, a = s.players[pt.from], b = s.players[pt.to];
+    if (s.t >= pt.until || a.dead || b.dead || a.zone !== b.zone || !(a.task && a.task.kind === 'sign')) resolvePenTurn(s, 'hold', true);
+  }
   if (s.frost && s.t >= s.frost.until) { const fz = s.frost; s.frost = null; for (const q of ROLES) { const pq = s.players[q]; if (!pq.dead && (pq.zone === 'eaves' || pq.zone === 'dorm')) log(s, q, 'see', 'frostGone', { text: fz.text }); } }
   // 같은 방/창 너머면 '마지막으로 본 곳' 갱신
   for (const r of ROLES) {
@@ -710,7 +736,9 @@ function deadCmd(s, r, cmd) {
       if (p.ghost.left <= 0) return ERR('ghostSpent');
       p.ghost.left--;
       const kind = k === 'static' ? 'radio' : k === 'knock' ? 'hear' : 'see';
-      log(s, o.role, kind, 'ghost.' + k, { zone: o.zone, asleep: o.asleep });
+      const pact = k === 'knock' && s.flags && s.flags.knockPact;
+      if (pact) { log(s, o.role, 'hear', o.zone === 'dorm' ? 'knock2.door' : 'knock2.near', {}); s.flags.pactEcho = (s.flags.pactEcho || 0) + 1; }
+      else log(s, o.role, kind, 'ghost.' + k, { zone: o.zone, asleep: o.asleep });
       log(s, r, 'self', 'ghostSent.self', { k });
       s.flags = s.flags || {}; s.flags['ghostSent_' + r] = (s.flags['ghostSent_' + r] || 0) + 1;
       return OK;
@@ -962,8 +990,9 @@ function stepPlayer(s, r, d) {
       const pool = ['hallu.pa', 'hallu.pa2', 'hallu.knock', 'hallu.name'];
       if (!o.dead) pool.push('hallu.radio');
       if (p.cold >= 60) pool.push('hallu.warm');
-      const k = pickOne(s, pool);
-      log(s, r, { 'hallu.pa': 'pa', 'hallu.pa2': 'pa', 'hallu.radio': 'radio', 'hallu.knock': 'hear', 'hallu.name': 'hear' }[k] || 'self', k, { who: o.role, zone: p.zone });
+      let k = pickOne(s, pool);
+      if (k === 'hallu.knock' && s.flags && s.flags.knockPact) k = p.zone === 'dorm' ? 'knock2.door' : 'knock2.near';
+      log(s, r, { 'knock2.door': 'hear', 'knock2.near': 'hear', 'hallu.pa': 'pa', 'hallu.pa2': 'pa', 'hallu.radio': 'radio', 'hallu.knock': 'hear', 'hallu.name': 'hear' }[k] || 'self', k, { who: o.role, zone: p.zone });
     }
   } else p.halluAt = null;
   // 휴식·망보기
@@ -1955,8 +1984,15 @@ export function applyCommand(s, r, cmd, now) {
     case 'knock': {
       const zz = ZONES[p.zone];
       if (!zz.glass && p.zone !== 'roof' && p.zone !== 'dorm') return ERR('nothingToKnock');
-      addNoise(s, p.zone, 0.5);
-      emit(s, 'knock', r, p.zone, {});
+      addNoise(s, p.zone, cmd.n === 2 ? 0.7 : 0.5);
+      if (cmd.n === 2) {
+        // 서리에 "두 번"이 적힌 창을 반대편에서 두 번 두드리면 약속이 된다 — 아무 표시도 하지 않는다
+        const fr = s.frost;
+        if (fr && fr.by !== r && (p.zone === 'eaves' || p.zone === 'dorm') && p.zone !== fr.side && KNOCK_PACT_RE.test(fr.text) && !(s.flags && s.flags.knockPact)) {
+          s.flags = s.flags || {}; s.flags.knockPact = { writer: fr.by, knocker: r, text: fr.text, day: dayOf(s.t), t: Math.round(s.t) };
+        }
+        emit(s, 'knock2', r, p.zone, {});
+      } else emit(s, 'knock', r, p.zone, {});
       return OK;
     }
     case 'support':
@@ -2013,10 +2049,12 @@ export function applyCommand(s, r, cmd, now) {
     }
     case 'release':
       if (!p.blocking) return ERR('notBlocking');
+      if (s.penTurn && s.penTurn.to === r) { resolvePenTurn(s, 'let', false); return OK; }
       releaseBlock(s, r); emit(s, 'release', r, p.zone, {});
       return OK;
     case 'yield': {
       if (!p.task || !p.task.blockedBy) return ERR('notBlocked');
+      if (s.penTurn && s.penTurn.from === r) return ERR('penWaiting');
       const kind = p.task.kind;
       s.players[p.task.blockedBy].blocking = null;
       p.task = null;
@@ -2025,8 +2063,30 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'yield', r, p.zone, { kind });
       return OK;
     }
+    // 막힌 서명: 펜을 막은 사람 쪽으로 돌려 내민다 — 이제 고를 사람은 상대
+    case 'turnPen': {
+      if (!p.task || p.task.kind !== 'sign' || !p.task.blockedBy) return ERR('notBlocked');
+      if (s.penTurn) return ERR('already');
+      const b = s.players[p.task.blockedBy];
+      s.penTurn = { from: r, to: b.role, until: s.t + rt(s, CFG.PEN_TURN_MS) };
+      p.task.turned = true;
+      emit(s, 'penTurn', r, p.zone, { to: b.role });
+      return OK;
+    }
+    case 'penAnswer': {
+      const pt = s.penTurn;
+      if (!pt || pt.to !== r) return ERR('notOffered');
+      const ans = cmd.a;
+      if (ans === 'write') {
+        if (p.signed) return ERR('already');
+        if (!p.passed) return ERR('notPassed');
+      } else if (ans !== 'let' && ans !== 'hold') return ERR('bad');
+      resolvePenTurn(s, ans, false);
+      return OK;
+    }
     case 'pull': {
       if (!p.task || !p.task.blockedBy) return ERR('notBlocked');
+      if (s.penTurn && s.penTurn.from === r) return ERR('penWaiting');
       const b = s.players[p.task.blockedBy];
       const win = rng(s) < Math.min(0.8, Math.max(0.2, 0.5 + (p.stamina - b.stamina) / 200));
       spend(p, CFG.COST.contest); spend(b, CFG.COST.contest);
@@ -2244,7 +2304,7 @@ const SCENES = {
           const B = s.flags.signBlocked;
           if (!B) return ['b1', 'b2'];
           if (B.by === 'ren') return ['r1', 'r2', 'r3', 'r4'];
-          return ['a1', 'a2', 'a3', 'a4', s.flags.signOutcome === 'pulled' ? 'a5p' : 'a5'];
+          return ['a1', 'a2', 'a3', 'a4', s.flags.signOutcome === 'pulled' ? 'a5p' : /^turn/.test(s.flags.signOutcome || '') ? 'a5t' : 'a5'];
         },
         choice: (s) => {
           const B = s.flags.signBlocked;
@@ -2298,8 +2358,8 @@ const SCENES = {
   pen: {
     beats: {
       open: { lines: ['open'], choice: { role: 'holder', opts: [['offer', 'offer'], ['keep', 'keep']] } },
-      offer: { lines: (s) => [s.flags.signBlocked ? 'offerA' : 'offerB'], set: { penOffered: true }, choice: { role: 'other', opts: [['write', 'write'], ['refuse', 'refuse']] } },
-      write: { lines: (s) => [s.flags.signBlocked ? 'writeA' : 'writeB', 'write2'], set: { penWritten: true }, act: 'signOther' },
+      offer: { lines: (s) => [s.flags.penTurn && s.flags.penTurn.ans !== 'write' && s.flags.penHolder === s.flags.penTurn.to ? 'offerT' : s.flags.signBlocked ? 'offerA' : 'offerB'], set: { penOffered: true }, choice: { role: 'other', opts: [['write', 'write'], ['refuse', 'refuse']] } },
+      write: { lines: (s) => [s.flags.penTurn && s.flags.penTurn.ans !== 'write' && s.flags.penHolder === s.flags.penTurn.to ? 'writeT' : s.flags.signBlocked ? 'writeA' : 'writeB', 'write2'], set: { penWritten: true }, act: 'signOther' },
       refuse: { lines: ['refuse1'], set: { penRefused: true } },
       keep: { lines: ['keep1'] },
     },
@@ -2782,6 +2842,7 @@ export function viewFor(s, r, sinceLog = 0) {
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
+      penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
   };
   const tug = s.tug && s.tug[r] ? { item: s.items[s.tug.item] ? s.items[s.tug.item].kind : '', mine: s.tug[r], theirs: s.tug[other(r)] } : null;
   const v = {

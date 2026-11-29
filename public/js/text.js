@@ -230,6 +230,7 @@ export const SCENE_TEXT = {
       a4: '그런데 왜 물어?',
       a5: '어제도 네가 먼저 물러섰나 싶어서.',
       a5p: '어제는 내 손을 쳐내더니, 오늘은 순순히 받네.',
+      a5t: '어제는 말없이 펜을 나한테 넘기더니. 오늘은 그냥 두네.',
       r1: '르블랑에선 앞치마를 이렇게 각 잡아서 개나?',
       r2: '아니. 네가 그렇게 갠 거잖아.',
       r3: '아케치가 앞치마를 접던 손을 멈춘다.',
@@ -325,6 +326,8 @@ export const SCENE_TEXT = {
     lines: {
       open: '탁자 위에 이송 명단이 펼쳐져 있다. 옆에 놓인 볼펜은 한 자루뿐이다.',
       offerA: '이번엔 네가 먼저 써.',
+      offerT: '그날은 네가 돌려줬지. …이번엔 내가 내밀게.',
+      writeT: '…그때 안 받은 거, 지금 받으라는 거야?',
       offerB: '먼저 써.',
       writeA: '…이번엔 안 막아?',
       writeB: '너도 빨리 써.',
@@ -472,11 +475,19 @@ export function endingKey(c, me) {
 export function storyLines(f) {
   const out = [];
   const N = (r) => NAMES[r] || r;
+  if (f.knockPact) {
+    out.push(`${f.knockPact.day}일, ${j(N(f.knockPact.writer), '이')} 창 서리에 썼다 — 「${f.knockPact.text}」. 유리 너머에서 ${j(N(f.knockPact.knocker), '이')} 두 번 두드렸다.`);
+    if (f.pactEcho) out.push(`그 뒤로도 두 번 두드리는 소리가 ${f.pactEcho}번 났다.`);
+  }
   if (f.signBlocked) {
     out.push(`${f.signBlocked.day}일 밤, ${j(N(f.signBlocked.by), '이')} ${N(f.signBlocked.on)}의 서명을 막았다.`);
     if (f.signOutcome === 'yield') out.push(`${j(N(f.signBlocked.on), '은')} 펜을 내려놓았다.`);
     if (f.signOutcome === 'pulled') out.push(`${j(N(f.signBlocked.on), '은')} 뿌리치고 이름을 썼다.`);
     if (f.signOutcome === 'stopped') out.push('펜은 멈췄다.');
+    if (f.penTurn) {
+      out.push(`${j(N(f.penTurn.from), '은')} 말없이 펜을 ${N(f.penTurn.to)} 쪽으로 돌렸다.`);
+      out.push(f.penTurn.ans === 'write' ? `${j(N(f.penTurn.to), '은')} 자기 이름부터 썼다.` : f.penTurn.ans === 'let' ? `${j(N(f.penTurn.to), '은')} 종이에서 손을 뗐지만, 펜은 받지 않았다.` : `${j(N(f.penTurn.to), '은')} 끝내 펜을 잡지 않았다.`);
+    }
     if (f.broadcastShared) out.push('이튿날, 막은 이유(덧입힌 방송)를 들려주었다.');
     else if (f.ownReason) out.push(`이튿날, ${j(N(f.signBlocked.by), '은')} 방송 대신 자기 말로 이유를 댔다.`);
     else if (f.askedNoAnswer) out.push('이튿날 렌이 물었지만, 대답은 매듭이었다.');
@@ -854,6 +865,19 @@ export const LOG = {
   'unlockDone.door': '걸쇠가 풀리는 소리.',
 
   // 두드리기
+  'knock2.self': '두 번 두드렸다.',
+  'knock2.same': '{who:이} 두 번 두드린다.',
+  'knock2.glass': '창을 두 번 두드리는 소리. 똑, 똑.',
+  'knock2.door': '옥상 문 너머에서 두 번. 똑, 똑.',
+  'knock2.near': '어디선가 두 번. 똑, 똑.',
+  'penTurn.self': '펜 끝을 돌려 {to} 쪽으로 내민다. 아무 말도 하지 않는다.',
+  'penTurn.same': '{who:이} 펜을 돌려 내 쪽으로 내민다. 말은 없다.',
+  'penWrite.self': '펜을 받아 든다. 내 이름부터 쓴다.',
+  'penWrite.same': '{who:이} 펜을 받아 든다. 자기 이름부터 쓰기 시작한다.',
+  'penLet.self': '종이에서 손을 뗀다. 펜은 받지 않았다.',
+  'penLet.same': '{who:이} 종이에서 손을 뗀다. 펜은 받지 않는다.',
+  'penHold.self': (a) => a.timeout ? '펜을 받지 않았다. 종이를 누른 손도 끝내 떼지 않았다.' : '종이를 누른 채 펜을 받지 않는다.',
+  'penHold.same': (a) => a.timeout ? `${j(a.who, '은')} 끝내 펜을 잡지 않았다. 종이를 누른 손도 그대로다.` : `${j(a.who, '은')} 펜을 받지 않는다. 종이를 누른 손도 그대로다.`,
   'knock.self': '두드렸다.',
   'knock.same': '{who:이} 두드린다.',
   'knock.glass': '창을 두드리는 소리. 유리 너머에 {who:이} 있다.',
