@@ -149,10 +149,10 @@ export const ZONES = {
   eaves:      { outside: true,  exits: ['checkpoint', 'roof'], glass: 'dorm', sill: true },
   checkpoint: { outside: true,  exits: ['eaves', 'dorm', 'market', 'pump', 'worksite'] },
   market:     { outside: true,  exits: ['checkpoint', 'pharmacy', 'residential'] },
-  pharmacy:   { outside: true,  exits: ['market'] },
-  residential:{ outside: true,  exits: ['market'] },
+  pharmacy:   { outside: true,  exits: ['market'], roofed: true },
+  residential:{ outside: true,  exits: ['market'], roofed: true },
   pump:       { outside: true,  exits: ['checkpoint', 'school'] },
-  school:     { outside: true,  exits: ['pump'] },
+  school:     { outside: true,  exits: ['pump'], roofed: true },
   worksite:   { outside: true,  exits: ['checkpoint'] },
   dorm:       { outside: false, exits: ['checkpoint', 'roof'], glass: 'eaves', sill: true, box: true, receiver: true },
   roof:       { outside: true,  exits: ['eaves', 'dorm'] },
@@ -1086,7 +1086,10 @@ function stepPlayer(s, r, d) {
   const out = ZONES[p.zone].outside;
   // 추위
   const blanket = hasKind(s, r, 'blanket');
-  p.cold = Math.min(100, Math.max(0, p.cold + (out ? (isDay(s.t) ? 0.12 : blanket ? 0.2 : 0.5) : -2) * d));
+  // 지붕 있는 바깥(약국·주택가·학교)은 밤에도 덜 춥다. 웅크려 쉬면 더 덜 언다
+  const roofed = ZONES[p.zone].roofed, curled = p.task && p.task.kind === 'rest';
+  const coldRate = out ? (isDay(s.t) ? 0.12 : roofed ? 0.15 : blanket ? 0.2 : 0.5) * (curled ? 0.5 : 1) : -2;
+  p.cold = Math.min(100, Math.max(0, p.cold + coldRate * d));
   if (p.cold >= 60) {
     p.stamina = Math.max(0, p.stamina - 0.5 * d);
     if (!p.coldWarned) { p.coldWarned = true; log(s, r, 'self', 'cold.self', {}); }
@@ -1139,7 +1142,7 @@ function stepPlayer(s, r, d) {
   if (t && t.kind === 'rest') {
     const watched = o.zone === p.zone && o.task && o.task.kind === 'watch';
     const leaning = p.lean && o.zone === p.zone && o.task && o.task.kind === 'rest' && o.lean === r;
-    const rate = (p.zone === 'dorm' ? (watched ? 3 : s.base.beds ? 2.5 : 1.5) : 0.8) * (leaning ? 1.5 : 1);
+    const rate = (p.zone === 'dorm' ? (watched ? 3 : s.base.beds ? 2.5 : 1.5) : ZONES[p.zone].roofed ? 1.2 : 0.8) * (leaning ? 1.5 : 1);
     p.stamina = Math.min(100, p.stamina + rate * d);
     p.restMin += d;
     if (b && b.suppressed && b.penalty) { b.penaltyRest = (b.penaltyRest || 0) + d; if (b.penaltyRest >= 10) b.penalty = false; }
@@ -1152,7 +1155,7 @@ function stepPlayer(s, r, d) {
     p.exhausted = true;
     if (p.task && ['move', 'retreat', 'search', 'fight', 'push'].includes(p.task.kind)) p.task = null;
     emit(s, 'exhausted', r, p.zone, {});
-  } else if (p.exhausted && p.stamina >= 25) p.exhausted = false;
+  } else if (p.exhausted && p.stamina >= Math.min(25, stamCap(p) - 2)) p.exhausted = false;
   if (p.zone === 'dorm' && (!p.lastStock || s.t - p.lastStock.t >= 1)) p.lastStock = { ...stockCounts(s), t: s.t };
   if ((p.zone === 'dorm' || p.zone === 'roof') && (!p.lastDoor || s.t - p.lastDoor.t >= 1)) p.lastDoor = { hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, locked: s.roofDoor.locked, t: s.t };
   // 거들기·함께 들기 정리
@@ -1704,7 +1707,7 @@ function complete(s, r, t) {
       if (!it || it.loc.bag !== r) return;
       delete s.items[it.id];
       p.stamina = Math.min(stamCap(p), p.stamina + CFG.PAINKILLER);
-      if (p.exhausted && p.stamina >= 25) p.exhausted = false;
+      if (p.exhausted && p.stamina >= Math.min(25, stamCap(p) - 2)) p.exhausted = false;
       emit(s, 'medicate', r, p.zone, {});
       break;
     case 'amputate': {
@@ -1885,7 +1888,9 @@ export function applyCommand(s, r, cmd, now) {
         return OK;
       }
       if (!ZONES[p.zone].exits.includes(to)) return ERR('noExit');
-      if (!selfMobile(p)) return ERR('immobile');
+      // 탈진했어도 기어서는 간다(아주 느리게) — 바깥에 갇혀 얼어 가지 않도록
+      const crawl = !selfMobile(p) && p.exhausted && !p.restricted && !p.down && legsLost(p) < 2;
+      if (!selfMobile(p) && !crawl) return ERR('immobile');
       if (p.supportedBy) return ERR('beingSupported');
       const why = passBlockReason(s, p, to);
       if (why) return ERR(why);
@@ -1903,7 +1908,8 @@ export function applyCommand(s, r, cmd, now) {
       const heavy = isHeavy(s, r) && !(p.carryHelp && s.players[p.carryHelp].zone === p.zone);
       // 밤에 검문대로 돌아오는 어두운 길: 손전등도 비상등도 없으면 더듬어 찾는다
       const darkRet = far && to === 'checkpoint' && !retreat && !isDay(s.t) && !hasKind(s, r, 'light') && !(s.beacon && s.beacon.on);
-      const dur = base * (p.supporting ? 1.5 : 1) * (heavy ? CFG.HEAVY_MULT : 1) * (darkRet ? CFG.DARK_RETURN : 1);
+      const dur = base * (p.supporting ? 1.5 : 1) * (heavy ? CFG.HEAVY_MULT : 1) * (darkRet ? CFG.DARK_RETURN : 1) * (crawl ? 2.5 : 1);
+      if (crawl) log(s, r, 'self', 'crawl.self', {});
       if (darkRet) p.cold = Math.min(100, (p.cold || 0) + CFG.DARK_COLD);
       spend(p, (retreat ? CFG.COST.retreat : CFG.COST.move * (far ? 2 : 1)) * (heavy ? 1.5 : 1));
       if (far && route === 'alley') { spend(p, CFG.COST.move); p.cold = Math.min(100, (p.cold || 0) + 8); }
@@ -3195,7 +3201,7 @@ export function viewFor(s, r, sinceLog = 0) {
     passed: p.passed, signed: p.signed, task: taskView(p.task), stance: p.stance, autoGuard: p.autoGuard,
     bite, sleeveDown: p.sleeveDown, restricted: p.restricted, exhausted: p.exhausted, down: p.down,
     blocking: p.blocking, supporting: p.supporting, supportedBy: p.supportedBy, asleep: p.asleep,
-    bag: bagOf(s, r).map((i) => itemView(s, i, r)), mobile: selfMobile(p), multi: mult(p),
+    bag: bagOf(s, r).map((i) => itemView(s, i, r)), mobile: selfMobile(p) || (p.exhausted && !p.restricted && !p.down && legsLost(p) < 2), crawl: !selfMobile(p) && p.exhausted && !p.restricted && !p.down, multi: mult(p),
     searched: p.searches[p.zone] || 0, listened: p.listened, pipe: p.pipe, skipVote: p.skipVote,
     status: statusOf(s, p), turned: !!p.turned, lastScene: null,
     canLast: !!(p.bite && p.bite.stage >= 1 && !p.bite.suppressed),
