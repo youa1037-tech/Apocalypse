@@ -391,6 +391,16 @@ function crouch(g, x, y, s) {
   dither(g, x - 11 * s, y - 8 * s, 20 * s, 8 * s, 1, Wt);
   R(g, x - 16 * s, y - 8 * s, 6 * s, 6 * s, Wt); R(g, x - 15 * s, y - 7 * s, 4 * s, 4 * s, B);
 }
+function doorCracks(g, d, f, broken) {
+  const X = (u) => (d.x + u * d.w) | 0, Y = (u) => (d.y + u * d.h) | 0;
+  // 0.4 → 한 줄, 0.2 → 갈래, 부서짐 → 구멍
+  line(g, X(0.55), Y(0.12), X(0.42), Y(0.38), B); line(g, X(0.42), Y(0.38), X(0.6), Y(0.55), B); line(g, X(0.6), Y(0.55), X(0.48), Y(0.8), B);
+  if (f <= 0.25 || broken) {
+    line(g, X(0.42), Y(0.38), X(0.15), Y(0.3), B); line(g, X(0.6), Y(0.55), X(0.88), Y(0.62), B);
+    line(g, X(0.48), Y(0.8), X(0.3), Y(0.95), B); line(g, X(0.55), Y(0.12), X(0.75), Y(0.05), B);
+  }
+  if (broken) { R(g, X(0.36), Y(0.42), Math.max(3, (d.w * 0.3) | 0), Math.max(4, (d.h * 0.18) | 0), B); R(g, X(0.62), Y(0.2), 2, 2, B); }
+}
 function zombie(g, x, y, s, shake, lean = false) {
   if (lean) { // 귀 밝은 것: 앞으로 기운 자세, 머리를 옆으로
     const dx = shake ? ((Math.random() * 3) | 0) - 1 : 0; x += dx;
@@ -446,11 +456,21 @@ export function draw(canvas, v, now) {
       }
     }
   }
+  // 옥상 문 금: 버틸 힘이 40% 아래로 내려가면 갈라진다
+  const dr = v.zone.door;
+  if (dr && (zone === 'dorm' || zone === 'roof')) {
+    const f = dr.broken ? 0 : dr.hp / dr.max;
+    if (f <= 0.4) doorCracks(g, zone === 'dorm' ? { x: 154, y: 22, w: 26, h: 58 } : { x: 146, y: 50, w: 20, h: 34 }, f, dr.broken);
+  }
   const z = v.zone.zombie;
   if (z) {
     const st = z.st;
-    const s = st === 'warn' ? 1.9 : st === 'approach' ? 1.2 + (1 - Math.min(1, (z.leftMs || 0) / 12000)) * 0.5 : 1.1;
-    const x = st === 'warn' ? 140 : 160 - (st === 'approach' ? (1 - Math.min(1, (z.leftMs || 0) / 12000)) * 16 : 0);
+    // 다가올수록 커진다(가까워진다) → 달려들기 직전엔 화면을 꽉 채우며 떤다
+    const span = z.ty === 'tracker' ? 8000 : 12000;
+    const k = st === 'approach' ? 1 - Math.min(1, (z.leftMs || 0) / span) : 0, e = k * k * (3 - 2 * k);
+    const pulse = st === 'warn' ? (Math.floor(now / 140) % 2) * 0.06 : 0;
+    const s = st === 'warn' ? 2.0 + pulse : st === 'approach' ? 1.05 + e * 0.75 : 1.05;
+    const x = st === 'warn' ? 138 : 162 - e * 22;
     if (st === 'warn' && Math.floor(now / 180) % 2) R(g, 0, 0, W, 2, Wt), R(g, 0, H - 2, W, 2, Wt);
     const ty = z.ty || 'walker';
     if (st === 'dormant') crouch(g, 158, groundY, 1.2);
