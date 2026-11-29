@@ -203,6 +203,11 @@ const oddsWord = (o) => (o >= 0.75 ? '승산 높음' : o >= 0.5 ? '반반' : '�
 const witnessHtml = (w) => `<span class="wt">${esc(w.text)}<span class="bar sm"><i style="width:${Math.round(w.prog * 100)}%"></i></span></span><button class="btn sm inv" data-cmd="block">${esc(w.label)}</button>`;
 
 // ── 목표와 다음 할 일(안내) ─────────────────────────────────
+// 각자의 이유 — 자기 화면에만 보인다
+const REASON = {
+  ren: '르블랑 셔터를 반만 내리고 나왔다. 둘이 살아서 돌아가 마저 내린다.',
+  akechi: '공식 명단에 이름이 올라가서 좋을 일은 없다. 그래도 새벽 다섯 시까지는 버틴다.',
+};
 const has = (v, k) => v.me.bag.some((i) => i.kind === k);
 function goalsOf(v, ui) {
   const m = v.me, inside = m.zone === 'dorm';
@@ -260,7 +265,8 @@ function goalsOf(v, ui) {
   else if (v.t < v.busAt && v.busAt - v.t < 120 && m.signed) main = '05:00 이송 차량 — 검문대 앞';
   else if (!v.isDay) main = inside ? '밤을 넘기기 — 문 잠그고 쉬기' : '밤이다 — 숙직실로';
   else if (!inside && cm >= 16.5 * 60) main = '해 지기 전에 숙직실로';
-  else if (short === null || short > 0) main = '물자 구하기 — 상점가(검문대 남쪽)';
+  else if (short === null) main = '물자 구하기 — 상점가(검문대 남쪽)';
+  else if (short > 0) main = `내일 아침 몫 — 물 ${Math.min(2, st.water)}/2 · 식량 ${Math.min(2, st.food)}/2`;
   else main = '오늘은 버틸 만하다 — 쉬거나 더 모으거나';
   return { main, list, bite };
 }
@@ -1016,9 +1022,11 @@ const ui = {
     if (!el) { el = document.createElement('div'); el.id = 'tipHud'; wrap.after(el); }
     const now = Date.now();
     if (this.tipCur && (now - this.tipAt > 30000)) this.tipCur = null;
-    if (!this.tipCur && !this.host.tutorial && v.phase === 'play') {
+    const dayN = v.day; if (this.tipDay !== dayN) { this.tipDay = dayN; this.tipN = 0; }
+    const busy = (v.zone.streak && !$('#streakCard')?.hidden) || !$('#dlg')?.hidden;
+    if (!this.tipCur && !this.host.tutorial && v.phase === 'play' && this.tipN < 2 && !busy) {
       const t = TIPS.find((x) => !tipsSeen.has(x.id) && (() => { try { return x.when(v); } catch { return false; } })());
-      if (t) { this.tipCur = t; this.tipAt = now; markTip(t.id); }
+      if (t) { this.tipCur = t; this.tipAt = now; this.tipN++; markTip(t.id); }
     }
     if (!this.tipCur) { el.hidden = true; return; }
     const html = `<b>TIP</b><span>${esc(this.tipCur.text)}</span><button type="button" data-act="tipClose" aria-label="닫기">×</button>`;
@@ -1180,7 +1188,10 @@ const ui = {
     const hl = ''; // 힌트는 '주변'의 지금 할 일 카드에만 둔다
     const row = (it) => `<div class="gl${it.done ? ' done' : ''}"><span class="gx">${it.done ? '✓' : it.opt ? '·' : '□'}</span><div><b>${esc(it.t)}</b>${it.d ? `<div class="dim">${esc(it.d)}</div>` : ''}</div></div>`;
     const led = busWindow(v) || v.t < v.busAt ? `<div class="sh">${v.busLast ? '5일째' : '3일째'} 05:00 ${v.busLast ? '마지막' : '첫'} 이송 차량${v.busSeats === 1 ? ' (한 자리)' : ''} — 탈까, 보낼까</div>${ledgerHtml(v)}` : '';
-    return `${hl}${led}<div class="list gls">${g.list.map(row).join('')}</div>
+    const D = v.cfg.days || 5, buses = (v.cfg.busDays || [3, 5]);
+    const track = Array.from({ length: D }, (_, i) => { const d = i + 1; return `<span class="dt${d < v.day ? ' past' : d === v.day ? ' now' : ''}${buses.includes(d) ? ' bus' : ''}"><b>${d}</b>${buses.includes(d) ? '<i>05:00</i>' : ''}</span>`; }).join('');
+    const big = `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
+    return `${big}${hl}${led}<div class="list gls">${g.list.map(row).join('')}</div>
       ${g.bite ? `<div class="sh">물렸다면</div><div class="list gls">${g.bite.map(row).join('')}</div>` : ''}
       <div class="sh">조작</div>
       <ul class="howto"><li><b>나침반</b> — 옆 구역으로 이동. 빗금 친 칸은 지금 못 감.</li><li><b>탐색</b> — 이 구역을 뒤져 숨은 물건을 찾는다.</li><li><b>행동</b> — 검사·서명·문 잠그기·쉬기·망보기.</li><li><b>가방</b> — 물건 쓰기·건네기·창틀에 두기·구호함.</li><li><b>대화창</b> — 같은 곳이면 말, 창 너머면 손짓만, 무전이 있으면 멀리서도.</li><li>시간은 계속 흐른다. 아무것도 안 누르면 그 자리에 머문다.</li></ul>
@@ -1189,57 +1200,65 @@ const ui = {
   sheet_act(v) {
     const m = v.me, z = v.zone.id, rows = [];
     const keep = (h) => (/[0-9]|소음|놓친다|끝|둘 다|위험|지금|끌려/.test(h || '') ? h : '');
-    const row = (cmd, label, hint, extra = '') => { const h = keep(hint); rows.push(`<button class="li" data-cmd='${esc(JSON.stringify(cmd))}'><span>${esc(label)}</span>${h ? `<span class="dim">${esc(h)}</span>` : ''}${extra}</button>`); };
+    // 우선순위: 0 지금 꼭 · 1 할 만한 것 · 2 가끔 쓰는 것(접어 둔다)
+    let pri = 1;
+    const P = (n) => { pri = n; };
+    const row = (cmd, label, hint, extra = '') => { const h = keep(hint); rows.push({ p: pri, h: `<button class="li" data-cmd='${esc(JSON.stringify(cmd))}'><span>${esc(label)}</span>${h ? `<span class="dim">${esc(h)}</span>` : ''}${extra}</button>` }); pri = 1; };
+    const raw = (html, p = 1) => rows.push({ p, h: html });
+    const night = !v.isDay, partnerOut = v.partner.zone && !['dorm', 'roof'].includes(v.partner.zone) && !v.partner.dead;
     const dur = (k) => `${secs(CFG.DUR[k])}초`;
-    row({ type: 'search' }, '주변 탐색', '이 구역을 뒤져 숨은 물건을 찾는다');
+    P(z === 'dorm' ? 2 : 1); row({ type: 'search' }, '주변 탐색', '이 구역을 뒤져 숨은 물건을 찾는다');
     if (z === 'checkpoint') {
-      if (!m.passed && v.checkpointOpen) row({ type: 'inspect' }, '검사 받기', `소매를 걷어 보인다 · ${dur('inspect')}`);
+      if (!m.passed && v.checkpointOpen) P(0), row({ type: 'inspect' }, '검사 받기', `소매를 걷어 보인다 · ${dur('inspect')}`);
       if (m.passed && !m.signed && v.checkpointOpen) row({ type: 'sign' }, '이송 명단에 서명', `되돌릴 수 없음 · ${dur('sign')}`);
     }
     if (z === 'dorm' || z === 'roof') {
       const hasKey = m.bag.some((i) => i.kind === 'key');
-      if (z === 'dorm' || hasKey) row({ type: v.zone.door.locked ? 'unlock' : 'lock' }, v.zone.door.locked ? '옥상 문 열기' : '옥상 문 잠그기', z === 'roof' ? '열쇠 사용' : '안쪽 걸쇠');
+      if (z === 'dorm' || hasKey) P(!v.zone.door.locked && night ? 0 : v.zone.door.locked ? 2 : 1), row({ type: v.zone.door.locked ? 'unlock' : 'lock' }, v.zone.door.locked ? '옥상 문 열기' : '옥상 문 잠그기', z === 'roof' ? '열쇠 사용' : '안쪽 걸쇠');
     }
     if ((z === 'roof' || z === 'checkpoint') && v.isDay) row({ type: 'scout' }, z === 'roof' ? '길 살피기 (큰길·뒷골목)' : '큰길 살피기', `오늘 어느 길에 무리가 있는지 · ${secs(CFG.DUR.scout)}초`);
-    if (z === 'checkpoint' && v.busHere) row({ type: 'board' }, '이송 차량 타기', '이송증 · 재검사 · 타면 여기서 끝');
+    if (z === 'checkpoint' && v.busHere) P(0), row({ type: 'board' }, '이송 차량 타기', '이송증 · 재검사 · 타면 여기서 끝');
     if (z === 'pharmacy' && m.brew) for (const b of m.brew) {
       const need = b.need.map((x) => `${iname(x.k)} ${x.have}/${x.n}`).join(' · ');
-      rows.push(`<button class="li${b.ok ? '' : ' off'}" ${b.ok ? `data-cmd='${esc(JSON.stringify({ type: 'brew', id: b.id }))}'` : 'disabled'}><span>${esc(iname(b.id))} 만들기</span><span class="dim">${esc(need)} · ${secs(b.dur)}초</span></button>`);
+      raw(`<button class="li${b.ok ? '' : ' off'}" ${b.ok ? `data-cmd='${esc(JSON.stringify({ type: 'brew', id: b.id }))}'` : 'disabled'}><span>${esc(iname(b.id))} 만들기</span><span class="dim">${esc(need)} · ${secs(b.dur)}초</span></button>`, b.ok ? 1 : 2);
     }
     if (z === 'eaves' && !m.pipe) row({ type: 'pipe' }, '배수관 뒤 확인', `외벽 배수관 · ${dur('pipe')}`);
-    if (v.bcast && !m.listened) row({ type: 'listen' }, '방송 끝까지 듣기', `${secs(CFG.LISTEN)}초 · 자리를 뜨면 놓친다`);
-    if (v.skip) row({ type: 'skip' }, m.skipVote ? '시간 넘기기 취소' : '다음 일까지 시간 넘기기', `${clock(v.skip.to)}까지 · 둘 다 눌러야 넘어간다`);
-    if (!(v.partner.rel === 'same' && v.partner.zone)) row({ type: 'shout' }, `${NAMES[v.partner.role]} 부르기`, '크게 부른다 · 옆 구역까지 들린다 · 소음');
-    if (z === 'dorm') row({ type: 'watch' }, '망보기', '깨어서 지킨다 · 상대의 잠이 깊어진다');
-    row({ type: 'rest' }, '쉬기', z === 'dorm' ? '눈을 붙인다 · 기력 회복' : '잠깐 숨을 돌린다');
+    if (v.bcast && !m.listened) P(0), row({ type: 'listen' }, '방송 끝까지 듣기', `${secs(CFG.LISTEN)}초 · 자리를 뜨면 놓친다`);
+    if (v.skip) P(0), row({ type: 'skip' }, m.skipVote ? '시간 넘기기 취소' : '다음 일까지 시간 넘기기', `${clock(v.skip.to)}까지 · 둘 다 눌러야 넘어간다`);
+    if (!(v.partner.rel === 'same' && v.partner.zone)) P(2), row({ type: 'shout' }, `${NAMES[v.partner.role]} 부르기`, '크게 부른다 · 옆 구역까지 들린다 · 소음');
+    if (z === 'dorm') P(night ? 1 : 2), row({ type: 'watch' }, '망보기', '깨어서 지킨다 · 상대의 잠이 깊어진다');
+    P(m.stamina < 40 || (night && z === 'dorm') ? 1 : 2); row({ type: 'rest' }, '쉬기', z === 'dorm' ? '눈을 붙인다 · 기력 회복' : '잠깐 숨을 돌린다');
     if (m.bite) {
-      row({ type: 'showWound' }, '상처 보여 주기', '같은 곳이나 창 너머에서 보인다');
-      if (!m.sleeveDown) row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
+      P(2); row({ type: 'showWound' }, '상처 보여 주기', '같은 곳이나 창 너머에서 보인다');
+      if (!m.sleeveDown) P(2), row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
     }
-    if (z === 'eaves' || z === 'dorm') { row({ type: 'knock' }, '창 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
-    if (z === 'dorm' && v.role === 'ren') row({ type: 'coffee' }, '커피를 내린다', '전기포트 · 물 1 · 커피 가루 1 · 두 잔');
-    if (z === 'roof' || z === 'dorm') { const on = !!(v.me.beacon && v.me.beacon.on); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
-    if (z === 'roof' || z === 'dorm') { row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'eaves' || z === 'dorm') { P(2); row({ type: 'knock' }, '창 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'dorm' && v.role === 'ren' && m.coffeeReady) P(2), row({ type: 'coffee' }, '커피를 내린다', '전기포트 · 물 1 · 커피 가루 1 · 두 잔');
+    if ((z === 'roof' || z === 'dorm') && (night || (v.me.beacon && v.me.beacon.on))) { const on = !!(v.me.beacon && v.me.beacon.on); P(night && partnerOut && !on ? 1 : 2); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
+    if (z === 'roof' || z === 'dorm') { P(2); row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
     if (v.zone.zombie && v.zone.zombie.of === v.partner.role) {
       const zb = v.zone.zombie, pn = NAMES[v.partner.role];
-      if (!zb.muzzled && m.canMuzzle) row({ type: 'muzzle' }, `${pn}에게 입마개 씌우기`, zb.st === 'stun' ? '지금 · 비틀거린다' : '밀어내 비틀거릴 때만 · 위험');
-      if (!zb.tiedTo && m.hasTies) row({ type: 'tie' }, `${pn} 손목 묶기`, zb.muzzled || zb.st === 'stun' ? '내가 옮기면 끌려온다' : '입마개를 먼저 · 위험');
+      if (!zb.muzzled && m.canMuzzle) P(0), row({ type: 'muzzle' }, `${pn}에게 입마개 씌우기`, zb.st === 'stun' ? '지금 · 비틀거린다' : '밀어내 비틀거릴 때만 · 위험');
+      if (!zb.tiedTo && m.hasTies) P(0), row({ type: 'tie' }, `${pn} 손목 묶기`, zb.muzzled || zb.st === 'stun' ? '내가 옮기면 끌려온다' : '입마개를 먼저 · 위험');
       if (zb.tiedTo === m.role) row({ type: 'untie' }, '타이 끊기', '풀어 주면 다시 돌아다닌다 · 위험');
     }
     if (v.partner.rel === 'same' && (v.partner.down || v.partner.legLost || m.supporting)) row({ type: 'support' }, m.supporting ? '부축 그만' : v.partner.legLost ? `${NAMES[v.partner.role]} 부축해 이동` : `${NAMES[v.partner.role]} 부축하기`, '함께 이동 · 느려짐');
     if (m.amp && m.amp.ok) {
-      if (!m.amp.selfBlocked) rows.push(`<button class="li${m.amp.blade && m.amp.bind ? '' : ' off'}" ${m.amp.blade && m.amp.bind ? `data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'` : 'disabled'}><span>${esc(PART_TEXT[m.amp.part])} 직접 잘라 내기</span><span class="dim">${m.amp.blade && m.amp.bind ? `골든타임 ${Math.ceil(m.amp.left)}분 · 위험` : '쇠톱·칼과 붕대·천이 있어야 한다 · 위험'}</span></button>`);
-      if (v.partner.rel === 'same' && v.partner.zone && !m.amp.asked) row({ type: 'askAmputate' }, `${NAMES[v.partner.role]}에게 맡기기`, `골든타임 ${Math.ceil(m.amp.left)}분`);
+      if (!m.amp.selfBlocked) raw(`<button class="li${m.amp.blade && m.amp.bind ? '' : ' off'}" ${m.amp.blade && m.amp.bind ? `data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'` : 'disabled'}><span>${esc(PART_TEXT[m.amp.part])} 직접 잘라 내기</span><span class="dim">${m.amp.blade && m.amp.bind ? `골든타임 ${Math.ceil(m.amp.left)}분 · 위험` : '쇠톱·칼과 붕대·천이 있어야 한다 · 위험'}</span></button>`, 0);
+      if (v.partner.rel === 'same' && v.partner.zone && !m.amp.asked) P(0), row({ type: 'askAmputate' }, `${NAMES[v.partner.role]}에게 맡기기`, `골든타임 ${Math.ceil(m.amp.left)}분`);
     }
-    rows.push(`<button class="li" data-sheet="talk"><span>쪽지 쓰기</span>${['eaves', 'dorm'].includes(z) ? '<span class="dim">창 서리에 쓰기 · 벽에 새기기도 여기서</span>' : ''}</button>`);
+    raw(`<button class="li" data-sheet="talk"><span>쪽지 쓰기</span>${['eaves', 'dorm'].includes(z) ? '<span class="dim">창 서리에 쓰기 · 벽에 새기기도 여기서</span>' : ''}</button>`, 2);
     if (m.canLast) {
       // 두 번 눌러야 한다: 되돌릴 수 없음
       const armed = this.lastArm && Date.now() - this.lastArm < 6000;
-      rows.push(armed
+      raw(armed
         ? `<button class="li risk" data-cmd='${esc(JSON.stringify({ type: 'lastChoice' }))}'><span>정말 고른다</span><span class="dim">되돌릴 수 없음 · 곁에 있으면 붙잡을 수 있다</span></button>`
-        : `<button class="li" data-act="armLast"><span>변하기 전에 스스로 마지막을 고르기</span><span class="dim">되돌릴 수 없음</span></button>`);
+        : `<button class="li" data-act="armLast"><span>변하기 전에 스스로 마지막을 고르기</span><span class="dim">되돌릴 수 없음</span></button>`, 2);
     }
-    return `<div class="list">${rows.join('')}</div>`;
+    // 위에 셋만: 꼭(0) 먼저, 그다음 할 만한 것(1). 나머지는 접어 둔다
+    const ord = rows.map((r, i) => ({ ...r, i })).sort((a, b) => a.p - b.p || a.i - b.i);
+    const top = ord.filter((r) => r.p <= 1).slice(0, 3), rest = ord.filter((r) => !top.includes(r)).sort((a, b) => a.i - b.i);
+    return `<div class="list">${top.map((r) => r.h).join('')}</div>${rest.length ? `<details class="more"${this.actMore ? ' open' : ''}><summary data-act="actMore">더 보기 · ${rest.length}</summary><div class="list">${rest.map((r) => r.h).join('')}</div></details>` : ''}`;
   },
   sheet_bag(v) {
     const m = v.me, sec = [];
@@ -1582,6 +1601,7 @@ document.addEventListener('click', (e) => {
     try { localStorage.setItem('saebyeok-hs-seen', '1'); } catch { /* */ }
     document.body.classList.add('hs-seen');
   }
+  if (d.act === 'actMore') { ui.actMore = !ui.actMore; return; }
   if (d.act === 'dlgNext') { const st = ui.dq && ui.dq[ui.role]; if (st) { if (st.queue.length) st.skip = true; else st.at = Date.now() - 60000; } ui.prev.dlg = null; ui.refresh(); return; }
   if (d.tab) { ui.tab = d.tab; ui.paneKey = null; ui.refresh(); return; }
   if (d.act === 'focusSay') { ui.tab = 'chat'; ui.paneKey = null; ui.refresh(); const i = $('#say'); if (i) i.focus(); return; }
