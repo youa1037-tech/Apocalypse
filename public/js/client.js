@@ -19,6 +19,7 @@ const DIRS = {
 };
 const WHY = { closed: '셔터가 내려감', notPassed: '검사 필요', locked: '잠겨 있음' };
 const ERRS = {
+  zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
@@ -173,6 +174,12 @@ const witnessHtml = (w) => `<span class="wt">${esc(w.text)}<span class="bar sm">
 const has = (v, k) => v.me.bag.some((i) => i.kind === k);
 function goalsOf(v, ui) {
   const m = v.me, inside = m.zone === 'dorm';
+  // 먼저 떠난 쪽: 할 일은 하나뿐이다
+  if (m.dead) {
+    const pn = NAMES[v.role === 'ren' ? 'akechi' : 'ren'];
+    const main = m.body ? '몸을 어디에 세울지 고르기 — 달려들지 않게 버티기' : m.ghost ? `${j(pn, '의')} 곁에 남아 지켜보기` : '지켜보기';
+    return { main, list: [{ t: main, d: m.ghost ? '불빛·두드림·잡음으로 하루 세 번 닿을 수 있다' : '말은 신음으로만 나간다', done: false }], bite: [] };
+  }
   if (v.zone.door) ui.door = v.zone.door.locked;
   const doorItem = { t: '옥상 문 잠그기', d: ui.door === null ? '숙직실 안쪽 걸쇠. 잠가 두면 밤에 안전하다' : ui.door ? '잠겨 있다(마지막으로 봤을 때)' : '열려 있다(마지막으로 봤을 때)', done: ui.door === true };
   const radioItem = { t: '무전기 고치기', d: '고장 난 무전기 + 배터리. 떨어져 있어도 숙직실 수신기와 말이 닿는다', done: v.radio || has(v, 'radio'), opt: true };
@@ -215,7 +222,7 @@ function goalsOf(v, ui) {
     doorItem, radioItem,
   ];
   if (v.t < v.busAt) list.push({ t: `${v.busLast ? '5일째' : '3일째'} 05:00 ${v.busLast ? '마지막' : '첫'} 이송 차량`, d: `검문대 앞 · 이송증 필요 · ${v.busSeats === 1 ? '자리는 하나뿐' : '둘 다 탈 수 있다'} · 재검사가 있다`, done: m.boarded, opt: true });
-  list.push({ t: `버틴 날: ${v.day}일째`, d: '한 사람이라도 잃으면 끝난다' });
+  list.push({ t: `버틴 날: ${v.day}일째`, d: '한 사람을 잃어도 판은 이어진다. 둘 다 쓰러지면 끝난다' });
   let main;
   if (v.busHere) main = '이송 차량 — 탈지, 보낼지';
   else if (v.t < v.busAt && v.busAt - v.t < 120 && m.signed) main = '05:00 이송 차량 — 검문대 앞';
@@ -480,7 +487,7 @@ const ui = {
     void bar;
     const BAD = ['bleed', 'bitten', 'fever', 'tremor', 'down'];
     const worst = m.status.find((k) => BAD.includes(k)) || m.status[0];
-    const tag = m.turned ? '감염 전환' : worst ? STATUS_TEXT[worst] : m.cold >= 60 ? '추움' : m.cold >= 35 ? '서늘함' : '이상 없음';
+    const tag = m.ghost ? '곁에 남음' : m.body ? '좀비가 된 몸' : m.turned ? '감염 전환' : worst ? STATUS_TEXT[worst] : m.cold >= 60 ? '추움' : m.cold >= 35 ? '서늘함' : '이상 없음';
     const warn = m.turned || (worst && BAD.includes(worst)) || m.hp < 35 || m.cold >= 60;
     const h = (x) => Math.max(2, Math.round(Math.max(0, Math.min(100, x)) / 10));
     $('#me').classList.toggle('warn', !!warn);
@@ -740,7 +747,24 @@ const ui = {
     const m = v.me, z = v.zone.zombie;
     if (!(z && z.st === 'warn')) this.warnMax = {};
     let html = '', danger = false;
-    if (m.turned) html = '<p><b>감염 전환.</b> 이제 지켜볼 수 있다. 말은 신음으로만 나간다.</p>';
+    const zs = (z) => (ZONE_TEXT[z] ? ZONE_TEXT[z].short : z);
+    const jcmd = (o) => esc(JSON.stringify(o));
+    if (m.dead && m.body) {
+      // 좀비가 된 몸: 어디로 끌고 갈지, 달려들지 않게 버틸지
+      const b = m.body;
+      const where = b.moving ? `${esc(j(zs(b.moving.to), '으로'))} 몸을 끌고 가는 중…` : `${esc(j(zs(b.zone), '에'))} 서 있다.`;
+      const moves = b.exits.map((e) => `<button class="btn" data-cmd='${jcmd({ type: 'zmove', to: e.to })}'${e.ok && !b.moving ? '' : ' disabled'}>${esc(j(zs(e.to), '으로'))}</button>`).join('');
+      html = `<p><b>좀비가 된 몸.</b> ${where} 말은 신음으로만 나간다.</p>
+        <div class="row wrap">${moves}${b.moving ? '<button class="btn" data-cmd="zstay">멈춰 서기</button>' : ''}${b.prey ? `<button class="btn inv" data-cmd="zhold"${b.hold > 0 ? '' : ' disabled'}>달려들지 않게 버티기 ${b.hold}/${b.holdMax}</button>` : ''}</div>
+        <p class="dim">${b.prey ? '곁에 사람이 있다. 몸이 먼저 움직이려 한다.' : '몸은 사람 쪽으로 끌린다. 어디에 서 있을지는 아직 고를 수 있다.'}</p>`;
+    } else if (m.dead && m.ghost) {
+      // 유령: 손은 닿지 않지만, 불빛·잡음·두드림은 남길 수 있다
+      const g = m.ghost, who = NAMES[v.role === 'ren' ? 'akechi' : 'ren'];
+      const gb = (k, label) => `<button class="btn" data-cmd='${jcmd({ type: 'ghost', k })}'${g.left > 0 ? '' : ' disabled'}>${label}</button>`;
+      html = `<p><b>${esc(j(who, '의'))} 곁에 남았다.</b> 손은 닿지 않는다. 오늘 남길 수 있는 신호 <b>${g.left}/${g.max}</b></p>
+        <div class="row wrap">${gb('flicker', '불빛 흔들기')}${gb('knock', '두 번 두드리기')}${gb('static', '잡음 일으키기')}</div>
+        <p class="dim">말을 해도 들리지 않는다. 신호는 아침마다 다시 차오른다.</p>`;
+    } else if (m.turned) html = '<p><b>감염 전환.</b> 이제 지켜볼 수 있다. 말은 신음으로만 나간다.</p>';
     else if (v.tug) {
       html = `<p><b>${esc(iname(v.tug.item))}</b>에 두 손이 동시에 닿았다.${v.tug.mine === 'keep' ? ' 놓지 않고 버틴다.' : ''}</p>
         <div class="row"><button class="btn" data-cmd="tugRelease">놓기</button><button class="btn" data-cmd="tugGive">건네기</button><button class="btn inv" data-cmd="tugKeep">계속 쥐기</button></div>`;
@@ -784,6 +808,7 @@ const ui = {
     $('#prompt').classList.toggle('danger', danger);
     document.body.classList.toggle('sheet-open', !!this.sheet);
     document.body.classList.toggle('danger', danger);
+    document.body.classList.toggle('is-dead', !!v.me.dead);
     this.set('prompt', html);
     // 상대가 넘기자고 하면 확인창
     const vkey = v.skip && v.skip.partnerVote && !m.skipVote ? `${v.role}:${Math.round(v.skip.to)}` : null;
