@@ -1171,10 +1171,10 @@ const ui = {
   close() { this.sheet = null; this.markTools(); $('#sheet').hidden = true; this.prev.sheetBody = null; },
   renderSheet(v) {
     if (!v) return;
-    const titles = { near: '주변', status: '상태', route: '어느 길로 갈까', goals: '할 일', act: '행동', bag: '가방', talk: '쪽지 · 지난 대화', log: '일지 · 기록', map: '지도', menu: '메뉴', dev: '시험 도구' };
+    const titles = { near: '주변', status: '상태', route: '어느 길로 갈까', goals: '할 일', act: '행동', bag: '가방', talk: '쪽지 · 지난 대화', log: '일기 · 일지', map: '지도', menu: '메뉴', dev: '시험 도구' };
     this.set('sheetTitle', titles[this.sheet] || '');
     const body = this['sheet_' + this.sheet](v);
-    if (this.sheet === 'talk') { this.set('sheetBody', body.top); this.set('sheetFoot', body.foot); }
+    if (this.sheet === 'talk' || this.sheet === 'log') { this.set('sheetBody', body.top); this.set('sheetFoot', body.foot); }
     else { this.set('sheetBody', body); this.set('sheetFoot', ''); }
     if (this.sheet === 'log') { const el = $('#sheetBody'); if (el && !this.logScrolled) { el.scrollTop = el.scrollHeight; this.logScrolled = true; } }
   },
@@ -1341,7 +1341,11 @@ const ui = {
     const entry = (e) => `<div class="de"><b>${e.day}일째${e.last ? ' (마지막 날)' : ''}</b>${(e.feats || []).map((f) => `<div class="ft">${esc(featText(f))}</div>`).join('')}${['ren', 'akechi'].map((q) => (e.picks[q] || e.lines[q]) ? `<div><span class="dn">${esc(NAMES[q])}</span> ${e.picks[q] ? `<i>${esc(fmt(e.picks[q].type + '.same', e.picks[q].a, '_'))}</i>` : ''}${e.lines[q] ? ` “${esc(e.lines[q])}”` : ''}</div>` : '').join('')}</div>`;
     const diary = v.diary && v.diary.length ? v.diary.map(entry).join('') : '<p class="dim">아직 비어 있다.</p>';
     const arch = v.archive && v.archive.length ? `<div class="sh">지난 판</div>${v.archive.slice().reverse().map((run) => `<details class="run"><summary>${run.days}일 버팀 · ${esc(RESULT_CARD.ends[run.reason] || '')}${run.totals && run.totals.trips ? ` · 물 ${run.totals.water} 길어 옴` : ''}</summary>${run.diary.map(entry).join('')}</details>`).join('')}` : '';
-    return `<div class="sh">생존일지</div>${diary}${arch}<div class="sh">기록</div><ul class="log">${v.log.map((e) => `<li class="k-${e.k}"><span class="lt">${clock(e.t)}</span><span class="lk">${tag[e.k] || ''}</span><span>${esc(fmt(e.key, e.a, v.role))}</span></li>`).join('')}</ul>`;
+    const jr = (v.me.journal || []).slice().reverse();
+    const foot = `<div class="sh">일기 쓰기 · 나만 본다</div>
+      <form id="journalForm" class="jform"><textarea id="journalIn" maxlength="${CFG.JOURNAL_MAX}" rows="2" placeholder="지금 드는 생각을 적는다. 시간은 흐르지 않고, ${esc(NAMES[v.partner.role])}는 보지 못한다."></textarea><button class="btn inv">적기</button></form>`;
+    const jHtml = `<div class="sh">내 일기</div>${jr.length ? `<div class="jlist">${jr.map((e) => `<div class="je"><time>${e.day}일 ${clock(e.t)} · ${esc(zname(e.zone))}</time><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="dim">아직 적은 게 없다. 아래 칸에 쓰면 결산 때 비밀 시트와 함께 펼칠 수 있다.</p>'}`;
+    return { foot, top: `${jHtml}<div class="sh">생존일지</div>${diary}${arch}<div class="sh">기록</div><ul class="log">${v.log.map((e) => `<li class="k-${e.k}"><span class="lt">${clock(e.t)}</span><span class="lk">${tag[e.k] || ''}</span><span>${esc(fmt(e.key, e.a, v.role))}</span></li>`).join('')}</ul>` };
   },
   sheet_map(v) {
     const p = v.partner, me = v.me;
@@ -1503,6 +1507,7 @@ const ui = {
     this.resStage = this.resStage || {};
     const stage = RV.both ? 3 : RV.me || this.resStage[v.role] === 2 ? 2 : 1;
     const secRow = (q) => (c.secrets && c.secrets[q] ? `<div class="sec"><div class="sn">${esc(q === v.role ? '내가' : NAMES[pr] + '가')} 끝까지 숨긴 것</div>${c.secrets[q].length ? c.secrets[q].map((x) => `<p class="${x.kept ? 'kept' : 'out'}"><i>${x.kept ? '■' : '□'}</i>${esc(secretLine(x))}</p>`).join('') : '<p class="dim">숨긴 것이 없다.</p>'}</div>` : '');
+    const jRow = (q) => { const J = c.journal && c.journal[q]; if (!J || !J.length) return ''; return `<details class="jres"${q === pr ? ' open' : ''}><summary>${esc(q === v.role ? '내 일기' : NAMES[pr] + '의 일기')} · ${J.length}편</summary>${J.map((e) => `<div class="je"><time>${e.day}일 ${clock(e.t)} · ${esc(zname(e.zone))}</time><p>${esc(e.text)}</p></div>`).join('')}</details>`; };
     let html;
     const rtabs = this.host.local ? `<div class="ptabs">${['ren', 'akechi'].map((r) => `<button class="tab${r === this.role ? ' on' : ''}" data-role="${r}">${NAMES[r]} 화면</button>`).join('')}</div>` : '';
     if (stage === 1) {
@@ -1516,13 +1521,13 @@ const ui = {
       <form id="epiForm" class="say"><input id="epi" maxlength="80" placeholder="${esc(c.epilogue[v.role] || '이 판에 남길 한 줄 (선택)')}"><button class="btn">남기기</button></form>
       <div class="sh">이번 판에서 간직할 장면 (마지막 날)</div>
       ${v.endMoments && v.endMoments.length ? `<div class="list">${v.endMoments.map((mm, i2) => `<button class="li${v.endPick === i2 ? ' sel' : ''}" data-cmd='${esc(JSON.stringify({ type: 'endPick', pick: i2 }))}'><span>${esc(fmt(mm.type + '.same', mm.a, '_'))}</span><span class="dim">${clock(mm.t)}</span></button>`).join('')}</div>` : `<p>${esc(shared)}</p>`}
-      <div class="sh">비밀 시트 · 아직 나만 본다</div>${secRow(v.role)}
+      <div class="sh">비밀 시트 · 아직 나만 본다</div>${secRow(v.role)}${jRow(v.role)}
       <p class="dim">둘 다 고르면 같은 순간에 열린다. 펼치면 ${esc(NAMES[pr])}가 내 비밀 시트·내 기억·내 화면 기록을 보게 된다.</p>
       ${wait || `<div class="row wrap"><button class="btn" data-cmd='${esc(JSON.stringify({ type: 'reveal', open: false }))}'>내 건 덮어 둔다</button><button class="btn inv" data-cmd='${esc(JSON.stringify({ type: 'reveal', open: true }))}'>비밀 시트 함께 펼치기</button></div>`}`;
     } else {
       // 3단계: 같은 순간에 펼친다
       const endHtml = `<div class="endp"><p>${esc(endingText(c, v.role))}</p>${RV.partnerOpen ? `<p class="endo"><b>${esc(NAMES[pr])}의 기억</b> ${esc(endingText(c, pr))}</p>` : ''}</div>`;
-      const secHtml = `<div class="sh">비밀 시트</div>${secRow(v.role)}${secRow(pr) || `<p class="dim">${esc(NAMES[pr])}는 자기 시트를 덮어 두었다.</p>`}`;
+      const secHtml = `<div class="sh">비밀 시트</div>${secRow(v.role)}${secRow(pr) || `<p class="dim">${esc(NAMES[pr])}는 자기 시트를 덮어 두었다.</p>`}${jRow(v.role)}${jRow(pr)}`;
       const storyHtml = story.length ? `<div class="sh">그날 밤의 일</div><div class="story">${story.map((l) => `<p>${esc(l)}</p>`).join('')}</div>` : '';
       const pl = c.partnerLog;
       const plHtml = pl ? `<div class="sh">다른 쪽 화면</div><details class="plog"><summary>${esc(NAMES[pr])}의 화면에 떴던 것 (${pl.length}줄)</summary><ol>${pl.map((le) => `<li><time>${clock(le.t)}</time> ${esc(le.key === 'sc' ? sceneLine(le.a) : fmt(le.key, le.a, pr))}</li>`).join('')}</ol></details>` : '';
@@ -1685,6 +1690,7 @@ document.addEventListener('submit', (e) => {
     i.value = ''; ui.typingOn = false;
   }
   if (e.target.id === 'markForm') { const i = $('#markText'); if (i.value.trim()) ui.send({ type: 'mark', zone: ui.markZone || ui.view().me.zone, tag: 'custom', text: i.value }); i.value = ''; }
+  if (e.target.id === 'journalForm') { const i = $('#journalIn'); if (i.value.trim()) ui.send({ type: 'journal', text: i.value }); i.value = ''; }
   if (e.target.id === 'frostForm') { const i = $('#frostIn'); if (i.value.trim()) ui.send({ type: 'frost', text: i.value }); i.value = ''; }
   if (e.target.id === 'carveForm') { const i = $('#carveIn'); if (i.value.trim()) ui.send({ type: 'carve', text: i.value }); i.value = ''; }
   if (e.target.id === 'noteForm') { const i = $('#note'); if (i.value.trim()) ui.send({ type: 'note', text: i.value }); i.value = ''; }
