@@ -94,6 +94,7 @@ function garble(text, seed, pct = 14) {
 const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
 // ── 상황 팁: 실제 판에서 처음 마주칠 때 한 줄씩(기기마다 한 번) ──
 const TIPS = [
+  { id: 'fight', when: (v) => !!(v.zone.zombie && v.zone.zombie.st !== 'dormant' && !v.zone.zombie.of), text: '맞서서 쓰러뜨리면 주머니에서 물건이 나오고, 그 구역은 몇 시간 조용해진다. 허둥지둥 도망치면 가방에서 물건을 떨어뜨릴 수 있다. 웅크린 것은 깨우기 전에 치면 쉽다.' },
   { id: 'streak', when: (v) => !!v.zone.streak, text: '같은 자리를 이어 뒤질수록 깊이 있던 것 · 드문 것이 나온다. 소리도 커진다 — 카드의 소음 %를 보고 고른다. 어디서 뭐가 나오는지는 [지도] 아래 조사 수첩에.' },
   { id: 'box', when: (v) => v.zone.id === 'dorm' && v.isDay, text: '빨간 십자 구호함이 둘의 비축분이다. 아침 06:00마다 한 사람에 물 · 식량을 한 몫씩 쓴다.' },
   { id: 'stamina', when: (v) => v.me.stamina < 40 && !v.me.dead, text: '기력이 낮다. 오른쪽 위 내 이름 칸에서 상태를 보고, [가방]에서 먹을 것을 쓴다.' },
@@ -1188,7 +1189,7 @@ const ui = {
     const door = d ? `${d.broken ? '부서짐' : Math.round(df * 100) + '%'}${d.live ? '' : `<small>${clock(d.t)}</small>`}` : '<small>모름</small>';
     const nmax = v.zone.noiseMax;
     const nf = nmax ? Math.min(1, v.zone.noise / nmax) : null;
-    const noise = nf == null ? '<small>—</small>' : Math.round(nf * 100) + '%';
+    const noise = nf == null ? '<small>—</small>' : Math.round(nf * 100) + '%' + (v.zone.cleared ? '<small>정리됨</small>' : '');
     const cell = (k, val, cls = '') => `<span class="sv${cls}"><i>${k}</i><b>${val}</b></span>`;
     let skip = '';
     if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}까지 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
