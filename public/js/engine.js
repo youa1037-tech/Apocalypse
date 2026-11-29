@@ -908,6 +908,7 @@ function fire(s, ev) {
       spawnZombie(s, 'roof');
       break;
     case 'morning': morning(s); break;
+    case 'rationDue': resolveRation(s); break;
     case 'gateOpen':
       addItem(s, 'food', { zone: 'market' }, { hidden: { ren: 1, akechi: 1 } });
       addItem(s, 'water', { zone: rng(s) < 0.5 ? 'market' : 'checkpoint' }, { hidden: { ren: 1, akechi: 1 } });
@@ -1849,6 +1850,13 @@ export function applyCommand(s, r, cmd, now) {
     return OK;
   }
   if (s.phase === 'morning') return morningCmd(s, r, cmd, now);
+  if (cmd.type === 'ration') {
+    const ra = s.morning && s.morning.ration, x = ra && ra[cmd.kind];
+    if (!x || !x.need.includes(r) || !['take', 'give'].includes(cmd.v)) return ERR('notHere');
+    x.pick[r] = cmd.v;
+    if (RATION_KINDS.every((k) => !ra[k] || ra[k].need.every((q) => ra[k].pick[q] || s.players[q].dead))) resolveRation(s);
+    return OK;
+  }
   if (s.phase === 'result') return resultCmd(s, r, cmd, now);
   if (p.dead && p.turned && !p.ghost && cmd.type === 'say') {
     const n = Math.max(3, Math.min(14, String(cmd.text || '').length));
@@ -3055,16 +3063,17 @@ function morning(s) {
   }
   if (s.base.wallmap) { const [a, b] = ROLES.map((q) => s.players[q]); for (const mk of a.marks) addMark(b, mk); for (const mk of b.marks) addMark(a, mk); made.push('wallmap'); }
   s.morning = { day, rep, stock: stockCounts(s), moments, feats, made, diary: { ren: null, akechi: null }, ration: Object.keys(ration).length ? { ...ration, need: [...deferred] } : null };
-  for (const r of ROLES) s.players[r].mready = false;
-  s.phase = 'morning';
-  // 마지막 한 몫을 고를 일이 없으면 아침 화면 없이 바로 하루가 시작된다(한 줄로만 알린다)
-  if (!s.morning.ration) {
-    for (const r of ROLES) { const p = s.players[r]; if (!p.dead && !p.boarded) log(s, r, 'self', 'morningNote.self', { day, water: rep[r].water, food: rep[r].food, hunger: p.hunger || 0, thirst: p.thirst || 0, stock: p.zone === 'dorm' ? stockCounts(s) : null, made }); }
-    for (const r of ROLES) s.players[r].mready = true;
-    beginDay(s, s.lastReal || 0);
+  // 아침은 따로 멈추지 않는다: 한 줄로 알리고 바로 하루가 이어진다.
+  // 마지막 한 몫을 둘이 나눠야 하면 화면 위 카드로 고르고, 08시까지 안 고르면 각자 먹는 쪽으로 정해진다
+  for (const r of ROLES) {
+    const p = s.players[r]; if (p.dead || p.boarded) continue;
+    const pend = (k) => (s.morning.ration && s.morning.ration[k] && s.morning.ration[k].need.includes(r) ? 'pending' : rep[r] && rep[r][k]);
+    log(s, r, 'self', 'morningNote.self', { day, water: pend('water'), food: pend('food'), hunger: p.hunger || 0, thirst: p.thirst || 0, stock: p.zone === 'dorm' ? stockCounts(s) : null, made });
   }
+  beginDay(s, s.lastReal || 0);
   // 오늘 하루 일정과 다음 아침
   const at = (t, kind, data = {}) => s.sched.push({ t, kind, data, done: false });
+  if (s.morning.ration) at(tAt(day, 8), 'rationDue');
   at(tAt(day, 7), 'gateOpen');
   at(tAt(day, 12), 'noon');
   for (const h of [10, 13, 15.5]) at(tAt(day, h), 'routeShift');
@@ -3097,7 +3106,6 @@ function morningCmd(s, r, cmd, now) {
 function beginDay(s, now) {
   const mo = s.morning;
   {
-    resolveRation(s);
     const pk = (q) => (mo.diary[q] && mo.diary[q].pick >= 0 ? mo.moments[mo.diary[q].pick] : null);
     s.diary.push({ day: mo.day - 1, feats: mo.feats || [], picks: { ren: pk('ren'), akechi: pk('akechi') }, lines: { ren: mo.diary.ren ? mo.diary.ren.line : '', akechi: mo.diary.akechi ? mo.diary.akechi.line : '' } });
     s.phase = 'play'; s.lastReal = now; s.paused = false; s.pauseReason = null;
@@ -3260,6 +3268,10 @@ export function viewFor(s, r, sinceLog = 0) {
       moments: m.moments, myDiary: m.diary[r],
       thirst: p.thirst, hunger: p.hunger, hp: Math.round(p.hp), inside: p.zone === 'dorm',
       ration: m.ration ? RATION_KINDS.filter((k) => m.ration[k] && m.ration[k].need.includes(r)).map((k) => ({ kind: k, mine: m.ration[k].pick[r] || null, partnerPicked: !!m.ration[k].pick[o.role] })) : [] };
+  }
+  if (s.phase === 'play' && s.morning && s.morning.ration) {
+    const ra = s.morning.ration;
+    v.rationAsk = RATION_KINDS.filter((k) => ra[k] && ra[k].need.includes(r)).map((k) => ({ kind: k, mine: ra[k].pick[r] || null, partnerPicked: !!ra[k].pick[o.role] }));
   }
   if (s.dev) v.devInfo = { dawn: dawnPath(p), keyAt: s.keyAt };
   return v;
