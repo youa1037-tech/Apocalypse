@@ -54,6 +54,11 @@ const ZONE_SPOTS = {
     const listen = v.bcast && !m.listened;
     out.push({ id: 'radio', x: 114, y: 14, w: 28, h: 26, label: listen ? '방송 듣기' : '수신기', ...(listen ? { cmd: { type: 'listen' }, hot: true } : { sheet: 'near' }) });
     out.push({ id: 'box', x: 112, y: 54, w: 30, h: 16, label: '구호함', sheet: 'bag', la: 'l' });
+    // 탁자 위 머그 — 상태만 이름에 담는다
+    const tb = v.zone.table || [];
+    if (tb.length) { const full = tb.filter((x) => x.full).length, hot = tb.filter((x) => x.hot).length; out.push({ id: 'mugs', x: 116, y: 46, w: 16, h: 9, label: full ? (hot ? '머그 · 김이 난다' : '머그 · 식었다') : '빈 머그', sheet: 'near', hot: hot > 0 && full > 0, la: 'l' }); }
+    // 전기포트 — 렌에게만 손이 간다
+    if (m.role === 'ren') out.push({ id: 'kettle', x: 136, y: 58, w: 8, h: 10, label: '전기포트', sheet: 'near', la: 'r' });
     const d = v.zone.door || {}, locked = d.locked;
     const plank = m.bag.some((i) => i.kind === 'plank');
     let door;

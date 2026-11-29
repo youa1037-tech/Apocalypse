@@ -462,6 +462,16 @@ export function draw(canvas, v, now) {
     const f = dr.broken ? 0 : dr.hp / dr.max;
     if (f <= 0.4) doorCracks(g, zone === 'dorm' ? { x: 154, y: 22, w: 26, h: 58 } : { x: 146, y: 50, w: 20, h: 34 }, f, dr.broken);
   }
+  // 숙직실: 탁자 오른쪽 전기포트, 구호함 위 머그
+  if (zone === 'dorm') {
+    R(g, 137, 61, 5, 7, '#E5E7EB'); R(g, 137, 61, 5, 1, '#9CA3AF'); R(g, 142, 63, 1, 3, '#9CA3AF');
+    const tb = v.zone.table || [];
+    tb.forEach((m, i) => {
+      const x = 119 + i * 8;
+      R(g, x, 51, 4, 5, Wt); R(g, x + 4, 52, 1, 2, Wt); R(g, x + 1, 51, 2, 1, m.full ? '#6B4423' : '#D1D5DB');
+      if (m.hot) { const ph = Math.floor(now / 260 + i * 2) % 3; R(g, x + 1 + (ph % 2), 47 - ph, 1, 2, 'rgba(255,255,255,.7)'); R(g, x + 2 - (ph % 2), 44 - ph, 1, 2, 'rgba(255,255,255,.45)'); }
+    });
+  }
   // 검문대 비상등: 차양 밑 흰 등 + 떨어지는 빛 / 옥상: 계단실 벽 스위치
   const bOn = !!(v.me.beacon && v.me.beacon.on);
   if (zone === 'checkpoint' && bOn) {

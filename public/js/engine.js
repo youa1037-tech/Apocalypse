@@ -68,6 +68,8 @@ export const CFG = {
   DARK_RETURN: 1.6, DARK_COLD: 6,  // 밤에 손전등·비상등 없이 상점가·급수소에서 검문대로 돌아오면 1.6배 걸리고 더 언다
   BEACON_PULL_MS: 15000,           // 밤에 켜져 있으면 처마·상점가·급수소의 좀비가 이 간격마다 확률로 검문대로 끌려온다
   BEACON_PULL: 0.5,
+  // 커피: 렌만 숙직실 전기포트로 내린다. 물 1 + 커피 가루 1 → 탁자에 머그 두 잔
+  COFFEE_DUR: 3, MUG_HOT: 30, THERMOS_HOT: 360, COFFEE_WARM: 15, COFFEE_ST: 5,
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -89,7 +91,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
+    eat: 0.5, drink: 0.3, sip: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -190,6 +192,11 @@ export const PERCEIVE = {
   knock:        P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
   knock2:       P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
   penTurn:      P({ self: 'self', same: 'see' }),
+  coffeeStart:  P({ self: 'self', same: 'see' }),
+  coffeeDone:   P({ self: 'self', same: 'see' }),
+  mugDrink:     P({ self: 'self', same: 'see' }),
+  mugPour:      P({ self: 'self', same: 'see' }),
+  sip:          P({ self: 'self', same: 'see' }),
   penWrite:     P({ self: 'self', same: 'see' }),
   penLet:       P({ self: 'self', same: 'see' }),
   penHold:      P({ self: 'self', same: 'see' }),
@@ -304,7 +311,7 @@ const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'knock2', 'ins
 // ── 물건 ───────────────────────────────────────────────────
 export const ITEM_USE = {
   kit: 'diagnose', suppressant: 'inject', bandage: 'bandage', food: 'eat', water: 'drink', jug: 'drink',
-  radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate',
+  radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate', thermos: 'sip',
 };
 
 // ── 난수 (상태 안에 저장) ─────────────────────────────────────
@@ -349,10 +356,11 @@ export function createGame(seed, now, opts = {}) {
   addItem(s, 'water', { bag: 'ren' });
   addItem(s, 'radio_broken', { bag: 'akechi' });
   // 구호함
-  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food', 'muzzle', 'ties', 'saw']) addItem(s, k, { box: true });
+  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food', 'muzzle', 'ties', 'saw', 'coffee']) addItem(s, k, { box: true });
+  addItem(s, 'thermos', { box: true }, { data: { full: false } });
   addItem(s, 'jug', { box: true }, { data: { left: 0 } }); // 빈 물통 하나
   // 상점가: 한정된 물자. 뒤질수록(각자 탐색 횟수) 더 깊이 있는 게 나온다
-  for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['food', 2], ['battery', 3], ['water', 3], ['food', 3], ['bandage', 4], ['food', 4]]) {
+  for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['food', 2], ['battery', 3], ['coffee', 3], ['water', 3], ['food', 3], ['bandage', 4], ['food', 4]]) {
     addItem(s, k, { zone: 'market' }, { hidden: { ren: need, akechi: need } });
   }
   // 숨은 물건 (판마다 위치가 바뀜)
@@ -579,6 +587,31 @@ function cancelTask(s, r) {
   if (p.task.kind === 'tug') return;
   if (p.task.blockedBy) { const b = s.players[p.task.blockedBy]; b.blocking = null; }
   p.task = null; p.autoGuard = false;
+}
+// ── 커피 ──
+const mugsOn = (s) => Object.values(s.items).filter((i) => i.kind === 'mug' && i.loc.table);
+const hotNow = (s, i) => !!(i.data && i.data.full && s.t < i.data.hotUntil);
+function coffeeFate(s, i, fate) {
+  const b = s.flags && s.flags.brews && s.flags.brews[i.data.brew];
+  if (b) b.mugs[i.data.slot] = fate;
+}
+function drinkCoffee(s, r, hot, src) {
+  const p = s.players[r];
+  if (hot) p.cold = Math.max(0, (p.cold || 0) - CFG.COFFEE_WARM);
+  p.stamina = Math.min(100, p.stamina + CFG.COFFEE_ST);
+  s.flags = s.flags || {};
+  if (r === 'akechi' && src.by === 'ren') { if (s.flags.n2Coffee) s.flags.coffeeAfterPromise = true; else s.flags.akechiHadCoffee = true; }
+}
+// 숙직실에 들어서면 탁자 위 머그가 눈에 들어온다 — 지난번과 달라졌을 때만
+function tableLook(s, r, silent) {
+  const p = s.players[r];
+  const ms = mugsOn(s); if (!ms.length) { p.tableSeen = ''; return; }
+  const hot = ms.filter((i) => hotNow(s, i)).length, full = ms.filter((i) => i.data.full).length;
+  const sig = `${ms.map((i) => i.id).join(',')}:${full}:${hot}`;
+  if (p.tableSeen === sig) return;
+  p.tableSeen = sig;
+  if (silent) return;
+  log(s, r, 'see', 'table.see', { n: ms.length, hot, cold: full - hot, empty: ms.length - full });
 }
 const KNOCK_PACT_RE = /(두|2)\s*번/;
 // 펜을 돌려 내민 것에 대한 대답: write(자기 이름부터) · let(종이에서 손을 뗀다) · hold(계속 누른다 / 끝내 안 잡는다)
@@ -1247,6 +1280,7 @@ function complete(s, r, t) {
       }
       if (helper) { s.players[helper].zone = to; log(s, helper, 'self', 'carryMove.self', { zone: to, who: r }); if (to === 'dorm') feat(s, 'carryHome', { who: r, to: helper }); }
       if (to === 'dorm') {
+        for (const q of [r, helper].filter(Boolean)) tableLook(s, q);
         for (const q of [r, helper].filter(Boolean)) {
           const pq = s.players[q];
           if (!pq.outing) continue;
@@ -1402,6 +1436,31 @@ function complete(s, r, t) {
       p.hp = Math.min(100, p.hp + 30); if (p.hp > 0) p.down = false; p.bleed = false;
       emit(s, 'bandage', r, p.zone, {});
       break;
+    case 'coffee': {
+      if (p.zone !== 'dorm') return;
+      const pool = [...bagOf(s, r), ...dormStock(s)];
+      const cf = pool.find((i) => i.kind === 'coffee');
+      const w = pool.find((i) => i.kind === 'water') || pool.find((i) => i.kind === 'jug' && i.data.left > 0);
+      if (!cf || !w) { log(s, r, 'self', 'coffeeFail.self', {}); return; }
+      delete s.items[cf.id];
+      if (w.kind === 'jug') w.data.left--; else delete s.items[w.id];
+      for (const m of mugsOn(s)) delete s.items[m.id];
+      s.flags = s.flags || {}; const B = (s.flags.brews = s.flags.brews || []);
+      const bi = B.length; B.push({ day: dayOf(s.t), by: r, t: Math.round(s.t), mugs: [null, null] });
+      for (const slot of [0, 1]) addItem(s, 'mug', { table: true }, { data: { full: true, hotUntil: s.t + CFG.MUG_HOT, by: r, brew: bi, slot } });
+      emit(s, 'coffeeDone', r, p.zone, {});
+      for (const q of ROLES) if (s.players[q].zone === 'dorm') s.players[q].tableSeen = `${mugsOn(s).map((i) => i.id).join(',')}:2:2`;
+      break;
+    }
+    case 'sip': {
+      if (!it || it.loc.bag !== r || it.kind !== 'thermos' || !it.data.full) { log(s, r, 'self', 'sipEmpty.self', {}); return; }
+      const hot = s.t < it.data.hotUntil;
+      drinkCoffee(s, r, hot, it.data);
+      const b = s.flags.brews && s.flags.brews[it.data.brew]; if (b) b.mugs[it.data.slot] = { ...(b.mugs[it.data.slot] || { who: r, how: 'thermos' }), drank: true, drinker: r, hot, zone: p.zone };
+      it.data = { full: false };
+      emit(s, 'sip', r, p.zone, { hot });
+      break;
+    }
     case 'eat': case 'drink':
       if (!it || it.loc.bag !== r) return;
       if (it.kind === 'jug' && !(it.data && it.data.left > 0)) { log(s, r, 'self', 'jugEmpty.self', {}); return; }
@@ -2007,6 +2066,45 @@ export function applyCommand(s, r, cmd, now) {
       if (!p.bite) return ERR('noWound');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type]);
       return OK;
+    // 전기포트: 렌만. 물 1(가방·비축) + 커피 가루 1
+    case 'coffee': {
+      if (r !== 'ren') return ERR('cantUse');
+      if (p.zone !== 'dorm') return ERR('notHere');
+      const pool = [...bagOf(s, r), ...dormStock(s)];
+      if (!pool.some((i) => i.kind === 'coffee')) return ERR('noCoffee');
+      if (!pool.some((i) => i.kind === 'water' || (i.kind === 'jug' && i.data.left > 0))) return ERR('noWater');
+      startTask(s, r, 'coffee', CFG.COFFEE_DUR);
+      emit(s, 'coffeeStart', r, p.zone, {});
+      return OK;
+    }
+    // 탁자 위 머그: 여기서 마신다 / 보온병에 옮긴다 (그대로 두는 건 아무것도 안 하는 것)
+    case 'mug': {
+      const it = s.items[cmd.item];
+      if (!it || it.kind !== 'mug' || !it.loc.table || p.zone !== 'dorm') return ERR('unreachable');
+      if (!it.data.full) return ERR('empty');
+      if (cmd.a === 'drink') {
+        const hot = hotNow(s, it);
+        it.data.full = false;
+        drinkCoffee(s, r, hot, it.data);
+        coffeeFate(s, it, { who: r, how: 'drank', hot, zone: 'dorm' });
+        emit(s, 'mugDrink', r, p.zone, { hot });
+        for (const q of ROLES) if (s.players[q].zone === 'dorm') tableLook(s, q, true);
+        return OK;
+      }
+      if (cmd.a === 'pour') {
+        let th = bagOf(s, r).find((i) => i.kind === 'thermos' && !i.data.full) || dormStock(s).find((i) => i.kind === 'thermos' && !i.data.full);
+        if (!th) return ERR('noThermos');
+        if (!th.loc.bag) { if (bagLoad(s, r) + sizeOf(th) > CFG.CAP) return ERR('bagFull'); th.loc = { bag: r }; }
+        const hot = hotNow(s, it);
+        th.data = { full: true, hotUntil: hot ? s.t + CFG.THERMOS_HOT : s.t, by: it.data.by, brew: it.data.brew, slot: it.data.slot };
+        it.data.full = false;
+        coffeeFate(s, it, { who: r, how: 'thermos' });
+        emit(s, 'mugPour', r, p.zone, {});
+        for (const q of ROLES) if (s.players[q].zone === 'dorm') tableLook(s, q, true);
+        return OK;
+      }
+      return ERR('bad');
+    }
     // 검문대 차양 밑 비상등 — 옥상·숙직실에서 켜고 끈다
     case 'beacon': {
       if (p.zone !== 'roof' && p.zone !== 'dorm') return ERR('notHere');
@@ -2375,7 +2473,7 @@ const SCENES = {
       refuse: { lines: ['rf1', 'rf2', 'rf3'], set: { n2Together: true } },
       yourName: { lines: ['yn1', 'yn2'], set: { n2Deflect: true } },
       why: { lines: ['wy1'], choice: { role: 'ren', opts: [['cafe', 'cafe'], ['you', 'you']] } },
-      cafe: { lines: ['cf1', 'cf2'], set: { n2Coffee: true } },
+      cafe: { lines: (s) => ['cf1', s.flags.akechiHadCoffee ? 'cf2b' : 'cf2'], set: { n2Coffee: true } },
       you: { lines: ['yu1', 'yu2'], set: { n2You: true } },
       confess: { lines: ['cs1', 'tellTail', 'cs2'], set: { broadcastShared: true, n2Confess: true }, choice: { role: 'ren', opts: [['stillGo', 'stillGo'], ['stayTogether', 'stayTogether']] } },
       stillGo: { lines: ['sg1', 'sg2'], set: { n2StillGo: true } },
@@ -2412,7 +2510,7 @@ const resolveRole = (x, data) => (data && typeof data[x] === 'string' && (data[x
 // 각 줄을 누가 말하는지(없으면 서술)
 const SCENE_SPEAKER = {
   apron: { r1: 'akechi', r2: 'ren', r4: 'akechi', rt1: 'ren', rt2: 'ren', rt3: 'akechi', ro1: 'ren', ro2: 'akechi', f3: 'akechi', a5p: 'akechi', own1: 'akechi', own2: 'akechi', a1: 'akechi', a2: 'ren', a4: 'ren', a5: 'akechi', b1: 'akechi', b2: 'ren', tell2: 'akechi', ask1: 'ren', thanks1: 'ren', thanks2: 'akechi', und1: 'ren', und2: 'akechi' },
-  night2: { o1: 'akechi', o2: 'ren', al1: 'akechi', al2: 'akechi', rf1: 'ren', rf2: 'akechi', rf3: 'ren', yn1: 'ren', yn2: 'akechi', wy1: 'akechi', cf1: 'ren', cf2: 'akechi', yu1: 'ren', cs2: 'akechi', sg1: 'ren', sg2: 'akechi', st1: 'ren', st2: 'akechi' },
+  night2: { o1: 'akechi', o2: 'ren', al1: 'akechi', al2: 'akechi', rf1: 'ren', rf2: 'akechi', rf3: 'ren', yn1: 'ren', yn2: 'akechi', wy1: 'akechi', cf1: 'ren', cf2: 'akechi', cf2b: 'akechi', yu1: 'ren', cs2: 'akechi', sg1: 'ren', sg2: 'akechi', st1: 'ren', st2: 'akechi' },
   lastMeal: { l1: 'chooser', l2: 'partner', w1: 'chooser', w2: 'partner', y1: 'chooser', y2: 'partner', s2: 'partner', s3: 'chooser', g1: 'chooser', g2: 'partner' },
   pen: { offerA: 'holder', offerB: 'holder', writeA: 'other', writeB: 'other', refuse1: 'other' },
 };
@@ -2796,6 +2894,7 @@ function itemView(s, i, viewer) {
   if (i.kind === 'result' && i.loc.bag === viewer) v.res = i.data.res, v.owner = i.data.owner;
   if (i.kind === 'pass' && i.data) v.name = i.data.name;
   if (i.kind === 'jug') v.left = i.data.left;
+  if (i.kind === 'thermos') { v.full = !!(i.data && i.data.full); v.hot = v.full && s.t < i.data.hotUntil; }
   if (CFG.WEAPONS[i.kind]) v.dur = i.data && i.data.dur != null ? i.data.dur : CFG.WEAPONS[i.kind].dur;
   if (i.kind === 'radio' && i.data && i.data.charge != null) v.charge = i.data.charge;
   return v;
@@ -2810,6 +2909,7 @@ export function viewFor(s, r, sinceLog = 0) {
     id: p.zone,
     exits: ZONES[p.zone].exits.map((to) => ({ to, why: passBlockReason(s, p, to), far: isFar(p.zone, to) })),
     floor: itemsAt(s, p.zone).filter((i) => i.found || i.hiddenBy === r).map((i) => ({ ...itemView(s, i, r), hid: !i.found })),
+    table: p.zone === 'dorm' ? mugsOn(s).map((i) => ({ id: i.id, full: !!i.data.full, hot: hotNow(s, i) })) : null,
     frost: s.frost && (p.zone === 'eaves' || p.zone === 'dorm') ? { text: s.frost.text, mine: s.frost.by === r, side: s.frost.side, left: Math.max(0, s.frost.until - s.t) } : null,
     carvings: ((s.carvings || {})[p.zone] || []).map((c) => ({ text: c.text, by: c.by, day: c.day })),
     box: p.zone === 'dorm' ? boxItems(s).map((i) => itemView(s, i, r)) : null,
@@ -2880,6 +2980,7 @@ export function viewFor(s, r, sinceLog = 0) {
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
+      coffeeReady: r === 'ren' && p.zone === 'dorm' && [...bagOf(s, r), ...dormStock(s)].some((i) => i.kind === 'coffee'),
       beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
       penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
   };

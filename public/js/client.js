@@ -27,6 +27,7 @@ const ERRS = {
   zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
   penWaiting: '펜을 내밀었다. 상대가 고를 때까지 기다린다.', notOffered: '내민 펜이 없다.',
+  noCoffee: '커피 가루가 없다.', noWater: '물이 없다.', noThermos: '빈 보온병이 없다.', empty: '비어 있다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
   tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
@@ -786,6 +787,13 @@ const ui = {
     }
     if (v.stranger) out.push(card('창밖의 낯선 사람', '', '', [btn('창틀에 두기', 'data-sheet="bag"')], ' zom'));
     if (v.sos) out.push(card('수신기의 구조 요청', '', '', [cmd('응답하기', 'answerSos', ' inv')], ' zom'));
+    if (zid === 'dorm' && v.role === 'ren') T('전기포트', v.me.coffeeReady ? '물 1 · 커피 가루 1 → 두 잔' : '커피 가루가 없다', [cmd('커피를 내린다', 'coffee')]);
+    if (zid === 'dorm' && v.zone.table && v.zone.table.length) {
+      const tb = v.zone.table, full = tb.filter((x) => x.full), hot = tb.filter((x) => x.hot).length;
+      const sub = full.length ? (hot ? `머그 ${tb.length} · ${full.length}잔 · 김이 난다` : `머그 ${tb.length} · ${full.length}잔 · 식었다`) : `빈 머그 ${tb.length}`;
+      const one = full[0];
+      T('탁자', sub, one ? [cmd('여기서 마신다', { type: 'mug', item: one.id, a: 'drink' }), cmd('보온병에 옮긴다', { type: 'mug', item: one.id, a: 'pour' })] : []);
+    }
     if (zid === 'dorm') {
       const rows = Object.entries(BUILD_TEXT).map(([id, b]) => {
         const need = v.buildNeed[id].need;
@@ -1218,6 +1226,7 @@ const ui = {
       if (!m.sleeveDown) row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
     }
     if (z === 'eaves' || z === 'dorm') { row({ type: 'knock' }, '창 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'dorm' && v.role === 'ren') row({ type: 'coffee' }, '커피를 내린다', '전기포트 · 물 1 · 커피 가루 1 · 두 잔');
     if (z === 'roof' || z === 'dorm') { const on = !!(v.me.beacon && v.me.beacon.on); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
     if (z === 'roof' || z === 'dorm') { row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
     if (v.zone.zombie && v.zone.zombie.of === v.partner.role) {
@@ -1261,6 +1270,7 @@ const ui = {
         if (where === 'bag') {
           const use = ITEM_USE[it.kind];
           if (use === 'diagnose') { b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'use', item: it.id })}'>혼자 보기</button>`); if (partnerHere) b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'use', item: it.id, share: true })}'>같이 보기</button>`); }
+          else if (use === 'sip') b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'use', item: it.id })}'${it.full ? '' : ' disabled'}>${it.full ? (it.hot ? '마신다 · 따뜻함' : '마신다 · 식음') : '비어 있다'}</button>`);
           else if (use === 'fixRadio') b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'use', item: it.id })}'>무전기 고치기</button>`);
           else if (use) b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'use', item: it.id })}'>쓰기</button>`);
           if (partnerHere) b.push(`<button class="btn sm" data-cmd='${JSON.stringify({ type: 'give', item: it.id })}'>${esc(NAMES[v.partner.role])}에게 건네기</button>`);

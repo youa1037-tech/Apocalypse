@@ -100,6 +100,9 @@ export const ZONE_TEXT = {
 };
 
 export const ITEM_TEXT = {
+  coffee: { name: '커피 가루', desc: '렌이 숙직실 전기포트로 두 잔을 내릴 수 있다. 물 한 몫이 든다.' },
+  thermos: { name: '보온병', desc: '탁자의 커피를 옮겨 담으면 오래 따뜻하다. 건넬 수 있다.' },
+  mug: { name: '머그', desc: '숙직실 탁자 위.' },
   blanket: { name: '담요', desc: '갖고 있으면 바깥 추위가 덜 쌓인다.' },
   food: { name: '식량', desc: '먹으면 기력 +20.' },
   water: { name: '식수', desc: '마시면 기력 +15.' },
@@ -139,7 +142,7 @@ export const TASK_TEXT = {
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
   note: '쪽지 쓰기', fight: '맞서기', push: '밀어내기', sleeve: '소매 내리기', showWound: '상처 보여 주기',
-  rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
+  coffee: '커피 내리기', sip: '보온병 마시기',   rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
 };
 
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
@@ -285,6 +288,7 @@ export const SCENE_TEXT = {
       wy1: '넌 왜 굳이 타려는 거야?',
       cf1: '르블랑 셔터, 반만 내리고 나왔거든.',
       cf2: '가게 문 닫으러 살아남겠다는 사람은 처음 보네. …돌아가면 커피 한 잔 줘.',
+      cf2b: '가게 문 닫으러 살아남겠다는 사람은 처음 보네. …여기 거 말고, 르블랑 거로 한 잔 줘.',
       yu1: '네가 타니까.',
       yu2: '아케치가 벽 쪽으로 몸을 돌린다. 어깨까지 끌어올린 이불 끝이 잠깐 흔들리다 멎는다.',
       cs1: '아케치가 코트 주머니에서 무전기를 꺼내 탁자 위에 툭 내려놓는다.',
@@ -433,7 +437,8 @@ export function endingText(c, me) {
   // 마지막 밤의 약속을 한 사람만 떠난 판에서 깨뜨렸다
   if (f.n2Together && ['iWent', 'iStayed', 'iStayedAway', 'iRefused'].includes(k)) t = `${PROMISE_TEXT[me]} ${t}`;
   const tail = [];
-  if (f.n2Coffee && !gone) tail.push(me === 'ren' ? (k === 'together' ? '커피는 르블랑에 가서 주기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '줘야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 줬다.') : (k === 'together' ? '커피는 르블랑에 가서 받기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '받아야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 받았다.'));
+  if (f.n2Coffee && f.coffeeAfterPromise && !gone) tail.push(me === 'ren' ? '커피는 르블랑까지 가지 않았다. 대피소에서 먼저 한 잔.' : '르블랑 커피는 아니었지만, 한 잔은 먼저 받았다.');
+  else if (f.n2Coffee && !gone) tail.push(me === 'ren' ? (k === 'together' ? '커피는 르블랑에 가서 주기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '줘야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 줬다.') : (k === 'together' ? '커피는 르블랑에 가서 받기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '받아야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 받았다.'));
   if (f.apronTied && !gone) tail.push(me === 'ren' ? '허리 뒤의 매듭은 아직 풀지 않았다.' : '그 매듭은 내가 묶은 거였다.');
   // 아침 배급의 기억
   const youR = me === 'ren' ? 'akechi' : 'ren';
@@ -475,6 +480,12 @@ export function endingKey(c, me) {
 export function storyLines(f) {
   const out = [];
   const N = (r) => NAMES[r] || r;
+  for (const b of f.brews || []) {
+    out.push(`${b.day}일, ${j(N(b.by), '이')} 숙직실 전기포트로 커피 두 잔을 내렸다.`);
+    const fate = (m) => !m ? '한 잔은 탁자 위에서 식었다.' : m.how === 'drank' ? `한 잔은 ${j(N(m.who), '이')} ${m.hot ? '' : '식은 채 '}마셨다.` : m.drank ? (m.who === m.drinker ? `한 잔은 보온병에 담겨 ${m.zone && ZONE_TEXT[m.zone] ? ZONE_TEXT[m.zone].short + '에서 ' : ''}${j(N(m.drinker), '이')} 마셨다.` : `한 잔은 ${j(N(m.who), '이')} 보온병에 담았고, ${m.zone && ZONE_TEXT[m.zone] ? ZONE_TEXT[m.zone].short + '에서 ' : ''}${j(N(m.drinker), '이')} 마셨다.`) : `한 잔은 ${j(N(m.who), '이')} 보온병에 옮겨 담았다.`;
+    const fs = b.mugs.map(fate);
+    out.push(fs[0] === fs[1] ? fs[0].replace('한 잔은', '두 잔 다') : fs.join(' '));
+  }
   for (const w of f.beaconWaits || []) out.push(`${w.day}일 밤, ${j(N(w.who), '이')} 검문대로 돌아왔을 때 비상등은 ${w.mins}분째 켜져 있었다. ${j(N(w.by), '이')} 켠 불이었다.`);
   if (f.knockPact) {
     out.push(`${f.knockPact.day}일, ${j(N(f.knockPact.writer), '이')} 창 서리에 썼다 — 「${f.knockPact.text}」. 유리 너머에서 ${j(N(f.knockPact.knocker), '이')} 두 번 두드렸다.`);
@@ -876,6 +887,25 @@ export const LOG = {
   'darkReturn.self': '불빛 하나 없는 길이었다. 검문대 입구를 한참 더듬어 찾았다.',
   'zLured.same': (a) => `${zlabel(a)}가 불빛 쪽으로 걸어 들어온다.`,
   'zLured.near': '옆 구역에서 발소리가 불빛 쪽으로 옮겨 간다.',
+  'coffeeStart.self': '전기포트에 물을 붓고 스위치를 누른다.',
+  'coffeeStart.same': '{who:이} 전기포트에 물을 붓는다.',
+  'coffeeDone.self': '필터에 가루를 털고 물을 돌려 붓는다. 머그 두 개에 나눠 따라 탁자에 놓는다.',
+  'coffeeDone.same': '숙직실에 커피 냄새가 번진다. {who:이} 머그 두 개를 탁자에 놓는다.',
+  'coffeeFail.self': '물이나 커피 가루가 모자란다.',
+  'mugDrink.self': (a) => a.hot ? '머그를 감싸 쥐고 마신다. 손끝부터 풀린다.' : '식은 커피를 마신다. 쓴맛만 남는다.',
+  'mugDrink.same': (a) => `${j(a.who, '이')} 탁자의 머그를 들어 마신다.`,
+  'mugPour.self': '머그의 커피를 보온병에 옮겨 담고 뚜껑을 돌려 닫는다.',
+  'mugPour.same': '{who:이} 머그의 커피를 보온병에 옮겨 담는다.',
+  'sip.self': (a) => a.hot ? '보온병 뚜껑을 연다. 아직 김이 오른다.' : '보온병 뚜껑을 연다. 미지근하다.',
+  'sip.same': '{who:이} 보온병 뚜껑을 열고 마신다.',
+  'sipEmpty.self': '보온병이 비어 있다.',
+  'table.see': (a) => {
+    const num = a.n === 2 ? '두 개' : '하나';
+    let d = '';
+    if (a.n === 2) d = a.empty === 2 ? '둘 다 비었다.' : a.hot === 2 ? '둘 다 아직 김이 난다.' : a.cold === 2 ? '둘 다 가득 찬 채 식었다.' : a.empty === 1 && a.hot === 1 ? '하나는 비었고, 하나에서는 아직 김이 난다.' : a.empty === 1 ? '하나는 비었고, 하나는 가득 찬 채 식었다.' : '하나는 김이 나고, 하나는 식었다.';
+    else d = a.empty ? '비어 있다.' : a.hot ? '아직 김이 난다.' : '가득 찬 채 식었다.';
+    return `숙직실 탁자에 머그가 ${num} 놓여 있다. ${d}`;
+  },
   'knock2.self': '두 번 두드렸다.',
   'knock2.same': '{who:이} 두 번 두드린다.',
   'knock2.glass': '창을 두 번 두드리는 소리. 똑, 똑.',
