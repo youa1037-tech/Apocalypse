@@ -52,8 +52,13 @@ const ZONE_SPOTS = {
     const listen = v.bcast && !m.listened;
     out.push({ id: 'radio', x: 114, y: 14, w: 28, h: 26, label: listen ? '방송 듣기' : '수신기', ...(listen ? { cmd: { type: 'listen' }, hot: true } : { sheet: 'near' }) });
     out.push({ id: 'box', x: 112, y: 54, w: 30, h: 16, label: '구호함', sheet: 'bag', la: 'l' });
-    const locked = v.zone.door && v.zone.door.locked;
-    out.push({ id: 'door', x: 152, y: 20, w: 30, h: 44, label: locked ? '옥상 문 열기' : '옥상 문 잠그기', cmd: { type: locked ? 'unlock' : 'lock' }, hot: !locked && !v.isDay, lt: true });
+    const d = v.zone.door || {}, locked = d.locked;
+    const plank = m.bag.some((i) => i.kind === 'plank');
+    let door;
+    if (d.broken) door = plank ? { label: '판자로 문 고치기', cmd: { type: 'reinforce' }, hot: true } : { label: '문 부서짐 · 판자 필요', off: true, msg: '판자가 있어야 고칠 수 있다.' };
+    else if (d.scratching) door = m.task && m.task.kind === 'brace' ? { label: '버티는 중', off: true, msg: '어깨로 문을 받치고 있다.' } : { label: '몸으로 버티기', cmd: { type: 'brace' }, hot: true };
+    else door = { label: locked ? '옥상 문 열기' : '옥상 문 잠그기', cmd: { type: locked ? 'unlock' : 'lock' }, hot: !locked && !v.isDay };
+    out.push({ id: 'door', x: 152, y: 20, w: 30, h: 44, lt: true, ...door });
     out.push({ id: 'bed', x: 56, y: 28, w: 50, h: 54, label: '쉬기', cmd: { type: 'rest' }, lt: true });
     out.push({ id: 'win', x: 10, y: 18, w: 36, h: 36, label: '창 두드리기', cmd: { type: 'knock' } });
     out.push({ id: 'stove', x: 14, y: 64, w: 18, h: 18, label: '거점 정비', sheet: 'near', la: 'l' });

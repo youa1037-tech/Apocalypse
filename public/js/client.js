@@ -19,6 +19,7 @@ const DIRS = {
 };
 const WHY = { closed: '셔터가 내려감', notPassed: '검사 필요', locked: '잠겨 있음' };
 const ERRS = {
+  doorBroken: '옥상 문이 부서졌다. 판자로 먼저 고쳐야 한다.', needPlank: '판자가 있어야 한다.', notNow: '지금은 그럴 틈이 없다.', doorFull: '더 덧댈 자리가 없다.',
   zNoDorm: '숙직실 안으로는 들어갈 수 없다.', zOccupied: '그쪽엔 이미 다른 것이 있다.', zHoldSpent: '오늘은 더 버틸 힘이 없다.', zNothing: '지금은 버틸 일이 없다.', ghostSpent: '오늘은 더 닿을 수 없다.',
   immobile: '지금은 움직일 수 없다.', beingSupported: '부축받는 중이다.', closed: '이미 닫혔다.', notPassed: '먼저 검사를 받아야 한다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
@@ -727,7 +728,13 @@ const ui = {
       T('구호함', `${(v.zone.box || []).length}개 들어 있다`, [btn('열기', 'data-sheet="bag"')]);
       if (v.bcast && !m.listened) T('수신기', '방송이 나오고 있다', [cmd('끝까지 듣기', 'listen', ' inv')]);
       else T('수신기', '낮게 지직거린다', []);
-      T('옥상 문', v.zone.door.locked ? '잠겨 있다' : '열려 있다', [cmd(v.zone.door.locked ? '열기' : '잠그기', v.zone.door.locked ? 'unlock' : 'lock'), cmd('두드리기', 'knock')]);
+      { const d = v.zone.door, plank = m.bag.some((i) => i.kind === 'plank');
+        const sub = d.broken ? '부서졌다 · 걸쇠가 걸리지 않는다' : `${d.locked ? '잠겨 있다' : '열려 있다'} · 버틸 힘 ${d.hp}/${d.max}${d.scratching ? ' · 무언가 긁고 있다' : ''}`;
+        const bs = d.broken ? [] : [cmd(d.locked ? '열기' : '잠그기', d.locked ? 'unlock' : 'lock')];
+        if (!d.broken) bs.push(cmd(m.task && m.task.kind === 'brace' ? '버티는 중' : '몸으로 버티기', 'brace', d.scratching ? ' inv' : ''));
+        bs.push(cmd(d.broken ? '판자로 고치기' : '판자 덧대기', 'reinforce', plank ? '' : ' dim'));
+        bs.push(cmd('두드리기', 'knock'));
+        T('옥상 문', sub, bs); }
       T('침대', '', [cmd('쉬기', 'rest'), cmd('망보기', 'watch')]);
     }
     if (zid === 'roof') {
@@ -905,14 +912,16 @@ const ui = {
     let el = $('#noiseHud');
     if (!el) { el = document.createElement('div'); el.id = 'noiseHud'; el.setAttribute('aria-live', 'off'); wrap.appendChild(el); }
     const max = v.zone.noiseMax;
-    if (!max || v.me.dead) { el.hidden = true; return; }
-    const N = 8, f = Math.max(0, Math.min(1, v.zone.noise / max)), on = Math.round(f * N);
-    const lvl = f >= 0.85 ? 'crit' : f >= 0.6 ? 'warn' : '';
-    const html = `<span class="nl">소음</span><span class="ns">${Array.from({ length: N }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
+    const door = !max && v.zone.door && v.zone.id === 'dorm' ? v.zone.door : null;
+    if ((!max && !door) || v.me.dead) { el.hidden = true; return; }
+    const N = 8;
+    const f = door ? Math.max(0, Math.min(1, door.hp / door.max)) : Math.max(0, Math.min(1, v.zone.noise / max)), on = Math.round(f * N);
+    const lvl = door ? (door.broken || f <= 0.2 ? 'crit' : door.scratching ? 'warn' : '') : f >= 0.85 ? 'crit' : f >= 0.6 ? 'warn' : '';
+    const html = `<span class="nl">${door ? (door.broken ? '문 부서짐' : '옥상 문') : '소음'}</span><span class="ns">${Array.from({ length: N }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`;
     el.hidden = false;
     if (el.className !== lvl) el.className = lvl;
     if (el.innerHTML !== html) el.innerHTML = html;
-    el.title = `소음 ${v.zone.noise} / ${max} — 가득 차면 몰려온다`;
+    el.title = door ? `옥상 문 버틸 힘 ${door.hp} / ${door.max}` : `소음 ${v.zone.noise} / ${max} — 가득 차면 몰려온다`;
   },
   renderTask(v) {
     const t = v.me.task;

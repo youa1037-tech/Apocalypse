@@ -58,7 +58,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1,
+    eat: 0.5, drink: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -90,6 +90,8 @@ export const CFG = {
   WEAPON_DAILY: ['pipe', 'bat', 'knife', 'umbrella', 'extinguisher'], // 날마다 상점가·급수소 어딘가에 하나
   SYMPTOM_AFTER: 360, RESTRICT_AFTER: 720,  // 진행성: 물린 뒤 6시간 첫 증상, 다시 12시간 뒤 이동 제한(그다음 새벽에 전환 위기)
   NOISE_SPAWN: 5, MAX_ZOMBIES: 2,
+  DOOR_HP: 100, DOOR_MAX: 160, DOOR_SCRATCH: 7, DOOR_FIX: 40, // 옥상 문 내구도: 긁힐 때마다 -7, 판자 하나로 +40(최대 160)
+  BRACE_COST: 0.6, // 문 버티기 중 분당 기력
   SEARCH_PUSH: 0.6, // 같은 곳을 이어서 뒤질수록 소음이 이만큼씩 더 붙는다(1회 1배 → 2회 1.6배 → 3회 2.2배…)
   DEEP_CAP: 3, // 이어 뒤지기로 하루에 구역마다 더 나올 수 있는 물건 수
 };
@@ -188,6 +190,12 @@ export const PERCEIVE = {
   support:      P({ self: 'self', same: 'see' }),
   note:         P({ self: 'self', same: 'see' }),
   doorScratch:  P({ same: 'hear', door: 'hear' }),
+  doorHeld:     P({ same: 'hear', door: 'hear' }),
+  doorShove:    P({ same: 'see', door: 'hear' }),
+  doorBreak:    P({ same: 'see', door: 'hear', near: 'hear', glass: 'see' }),
+  brace:        P({ self: 'self', same: 'see' }),
+  reinforceStart: P({ self: 'self', same: 'see' }),
+  reinforceDone:  P({ self: 'self', same: 'see' }),
   zEnterDorm:   P({ same: 'see', door: 'hear', near: 'hear' }),
   noiseHint:    P({ same: 'hear', glass: 'hear', near: 'hear' }),
   cold:         P({ self: 'self' }),
@@ -230,7 +238,7 @@ export const PERCEIVE = {
 // 기억에 남는(함께 목격 카드 후보) 사건
 const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'inspectFail', 'signDone', 'pullWin', 'pullLose', 'block', 'zDown', 'push', 'cover',
   'showWound', 'give', 'inject', 'lockDone', 'tugEnd', 'diagShared', 'symptom', 'restrict']);
-const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze']);
+const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
 
 // ── 물건 ───────────────────────────────────────────────────
 export const ITEM_USE = {
@@ -830,6 +838,7 @@ function stepPlayer(s, r, d) {
     if (b && b.suppressed && b.penalty) { b.penaltyRest = (b.penaltyRest || 0) + d; if (b.penaltyRest >= 10) b.penalty = false; }
   } else if (p.zone === 'dorm') p.stamina = Math.min(100, p.stamina + 0.3 * d);
   if (t && t.kind === 'watch' && s.t >= CFG.LIGHTS_OUT) p.watchMin += d;
+  if (t && t.kind === 'brace') { p.stamina = Math.max(0, p.stamina - CFG.BRACE_COST * d); if (p.zone !== 'dorm' || s.roofDoor.broken) p.task = null; }
   if (p.stamina > stamCap(p)) p.stamina = stamCap(p);
   // 탈진
   if (p.stamina <= 0 && !p.exhausted) {
@@ -886,7 +895,27 @@ function stepZombie(s, z) {
     if (z.entered >= 3) { z.zone = 'dorm'; z.st = 'idle'; z.entered = 0; emit(s, 'zEnterDorm', null, 'dorm', {}); return; }
   } else if (z.zone === 'roof' && s.roofDoor.locked && occupants(s, 'dorm').length && !here.length) {
     z.scratch = (z.scratch || 0) + CFG.STEP;
-    if (z.scratch >= 4) { z.scratch = 0; emit(s, 'doorScratch', null, 'dorm', {}); }
+    if (z.scratch >= 4) {
+      z.scratch = 0;
+      const d = s.roofDoor;
+      if (d.hp == null) d.hp = CFG.DOOR_HP;
+      const bracers = occupants(s, 'dorm').filter((q) => s.players[q].task && s.players[q].task.kind === 'brace');
+      if (bracers.length >= 2) {
+        // 둘이 함께 밀어붙인다 — 긁던 것이 물러난다
+        emit(s, 'doorShove', null, 'dorm', {});
+        if (!zombieIn(s, 'eaves')) { z.zone = 'eaves'; z.st = 'idle'; } else { z.st = 'stun'; z.until = s.t + 6; }
+        return;
+      }
+      if (bracers.length === 1) { emit(s, 'doorHeld', null, 'dorm', { hp: Math.round(d.hp) }); return; }
+      d.hp = Math.max(0, d.hp - CFG.DOOR_SCRATCH);
+      emit(s, 'doorScratch', null, 'dorm', { hp: Math.round(d.hp) });
+      if (d.hp <= 0) {
+        // 문이 부서졌다 — 걸쇠는 더 이상 걸리지 않는다
+        d.locked = false; d.broken = true;
+        emit(s, 'doorBreak', null, 'dorm', {});
+        feat(s, 'doorBroke', {});
+      }
+    }
   }
   // 웅크린 것: 소리가 나야 깬다
   if (z.st === 'dormant') {
@@ -1125,6 +1154,16 @@ function complete(s, r, t) {
     case 'unlock':
       s.roofDoor.locked = false; emit(s, 'unlockDone', r, p.zone, {});
       break;
+    case 'reinforce': {
+      const pl = bagOf(s, r).find((i) => i.kind === 'plank');
+      if (!pl) break;
+      delete s.items[pl.id];
+      const d = s.roofDoor; if (d.hp == null) d.hp = CFG.DOOR_HP;
+      if (d.broken) { d.broken = false; d.hp = CFG.DOOR_FIX; } else d.hp = Math.min(CFG.DOOR_MAX, d.hp + CFG.DOOR_FIX);
+      emit(s, 'reinforceDone', r, p.zone, { hp: Math.round(d.hp) });
+      feat(s, 'reinforce', { who: r, hp: Math.round(d.hp) });
+      break;
+    }
     case 'diagnose': {
       if (!it || it.loc.bag !== r) return;
       delete s.items[it.id];
@@ -1430,6 +1469,7 @@ export function applyCommand(s, r, cmd, now) {
       if (p.zone !== 'dorm' && p.zone !== 'roof') return ERR('notHere');
       if (p.zone === 'roof' && !hasKind(s, r, 'key')) return ERR('needKey');
       if (cmd.type === 'lock' && s.roofDoor.locked) return ERR('already');
+      if (cmd.type === 'lock' && s.roofDoor.broken) return ERR('doorBroken');
       if (cmd.type === 'unlock' && !s.roofDoor.locked) return ERR('already');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type], {}, { interruptible: true });
       if (cmd.type === 'lock') emit(s, 'lockStart', r, p.zone, {});
@@ -1577,6 +1617,26 @@ export function applyCommand(s, r, cmd, now) {
       if (!skipOk(s)) { p.skipVote = false; return ERR('notSafe'); }
       p.skipVote = !p.skipVote;
       if (p.skipVote && o.skipVote) fastForward(s, now);
+      return OK;
+    }
+    case 'brace': {
+      // 옥상 문을 몸으로 막는다. 혼자면 긁혀도 버티고, 둘이면 밀어낸다
+      if (p.zone !== 'dorm') return ERR('notHere');
+      if (!selfMobile(p)) return ERR('immobile');
+      if (s.roofDoor.broken) return ERR('doorBroken');
+      startTask(s, r, 'brace', Infinity);
+      emit(s, 'brace', r, p.zone, {});
+      return OK;
+    }
+    case 'reinforce': {
+      // 판자로 옥상 문을 덧댄다(부서졌으면 고친다)
+      if (p.zone !== 'dorm' && p.zone !== 'roof') return ERR('notHere');
+      if (!hasKind(s, r, 'plank')) return ERR('needPlank');
+      if (zombieIn(s, p.zone)) return ERR('notNow');
+      const d = s.roofDoor; if (d.hp == null) d.hp = CFG.DOOR_HP;
+      if (!d.broken && d.hp >= CFG.DOOR_MAX) return ERR('doorFull');
+      startTask(s, r, 'reinforce', CFG.DUR.reinforce, {}, { interruptible: true });
+      emit(s, 'reinforceStart', r, p.zone, {});
       return OK;
     }
     case 'rest':
@@ -2321,7 +2381,7 @@ export function viewFor(s, r, sinceLog = 0) {
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
     streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
-    door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked } : null,
+    door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked, hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, scratching: !!Object.values(s.zombies).find((z) => z.zone === 'roof') && s.roofDoor.locked } : null,
     gate: p.zone === 'checkpoint' || p.zone === 'dorm' ? { open: s.checkpointOpen } : null,
     glass: ZONES[p.zone].glass || null,
   };
