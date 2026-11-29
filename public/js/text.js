@@ -788,7 +788,7 @@ export const LOG = {
   'brewDone.self': (a) => `${j(iname(a.item), '을')} 만들었다.`,
   'brewDone.same': (a) => `${j(a.who, '이')} ${j(iname(a.item), '을')} 만들었다.`,
   'morningNote.self': (a) => {
-    const src = (x, w) => (x === 'bag' ? `${w}은 가방에서` : x === 'stock' ? `${w}은 비축분에서` : `${w}이 없었다`);
+    const src = (x, w) => (x === 'pending' ? `${w}은 비축이 한 몫뿐이다` : x === 'bag' ? `${w}은 가방에서` : x === 'stock' ? `${w}은 비축분에서` : `${w}이 없었다`);
     const bits = [src(a.water, '물'), src(a.food, '식량')];
     if (a.thirst) bits.push(`갈증 ${a.thirst}일째`);
     if (a.hunger) bits.push(`허기 ${a.hunger}일째`);

@@ -668,8 +668,15 @@ const ui = {
     const g = goalsOf(v, this);
     this.hintNow = this.hints && !this.host.tutorial ? hintOf(v) : null;
     const w = witness(v);
-    $('#goalbar').classList.toggle('alert', !!w);
-    this.set('goalbar', w ? witnessHtml(w) : `<button class="gbtn" data-sheet="goals"><span class="gk">목표</span><span class="gt">${esc(g.main)}</span><span class="gm">▸</span></button>`);
+    // 마지막 한 몫: 화면을 멈추지 않고 목표 줄 자리에서 바로 고른다
+    const ra = !w && (v.rationAsk || []).find((x) => !x.mine);
+    $('#goalbar').classList.toggle('alert', !!(w || ra));
+    const raHtml = ra ? (() => {
+      const wd = ra.kind === 'water' ? '물' : '식량', eat = ra.kind === 'water' ? '마신다' : '먹는다', pn = NAMES[v.partner.role];
+      const c = (val, label, cls) => `<button class="btn sm${cls}" data-cmd='${esc(JSON.stringify({ type: 'ration', kind: ra.kind, v: val }))}'>${esc(label)}</button>`;
+      return `<span class="wt">마지막 ${wd} 한 몫 · 08시까지<span class="dim" style="font-weight:400">${esc(pn)}: ${ra.partnerPicked ? '골랐다' : '고르는 중'}</span></span>${c('take', `내가 ${eat}`, ' inv')}${c('give', '양보', '')}`;
+    })() : '';
+    this.set('goalbar', w ? witnessHtml(w) : ra ? raHtml : `<button class="gbtn" data-sheet="goals"><span class="gk">목표</span><span class="gt">${esc(g.main)}</span><span class="gm">▸</span></button>`);
   },
   // ── 채팅 | 기록 | 주변 ──
   // 대화와 기록을 한 줄기로: 말은 말풍선, 일어난 일은 서술 줄
@@ -689,7 +696,7 @@ const ui = {
     const nc = tab === 'chat' ? 0 : unread(parts.chat, 'chat');
     const nl = tab === 'log' ? 0 : unread(parts.log, 'log');
     const z = v.zone.zombie;
-    const nearAlert = this.sheet !== 'near' && ((z && z.st !== 'idle' && z.st !== 'dormant') || (v.partner.rel === 'same' && v.partner.task && v.partner.task.interruptible));
+    const nearAlert = this.sheet !== 'near' && ((v.rationAsk || []).some((x) => !x.mine) || (z && z.st !== 'idle' && z.st !== 'dormant') || (v.partner.rel === 'same' && v.partner.task && v.partner.task.interruptible));
     const b = (n) => (n ? `<b>${n > 99 ? '99+' : n}</b>` : '');
     void nl;
     const nn = this.nearCount || 0;
@@ -871,6 +878,11 @@ const ui = {
       if (v.isDay) T('큰길', '', [cmd('살피기', 'scout')]);
     }
     if (v.stranger) out.push(card('창밖의 낯선 사람', '', '', [btn('창틀에 두기', 'data-sheet="bag"')], ' zom'));
+    for (const x of v.rationAsk || []) {
+      const w = x.kind === 'water' ? '물' : '식량', eat = x.kind === 'water' ? '마신다' : '먹는다', pn = NAMES[P2.role];
+      const st = `${x.mine ? (x.mine === 'take' ? `내가 ${eat}고 했다` : '양보하겠다고 했다') : '08시까지 안 고르면 내가 ' + eat} · ${esc(pn)}: ${x.partnerPicked ? '골랐다' : '고르는 중'}`;
+      out.push(card(`마지막 ${w} 한 몫`, st, '', [cmd(`내가 ${eat}`, { type: 'ration', kind: x.kind, v: 'take' }, x.mine === 'take' ? ' inv' : ''), cmd(`${j(pn, '에게')} 양보`, { type: 'ration', kind: x.kind, v: 'give' }, x.mine === 'give' ? ' inv' : '')], ' zom'));
+    }
     if (v.sos) out.push(card('수신기의 구조 요청', '', '', [cmd('응답하기', 'answerSos', ' inv')], ' zom'));
     if (zid === 'dorm' && v.me.night) {
       const nt = v.me.night, pt = v.partner, canTalk = pt.rel === 'same' && pt.zone === 'dorm' && !pt.dead && !pt.asleep && !v.me.asleep && !nt.talked;
