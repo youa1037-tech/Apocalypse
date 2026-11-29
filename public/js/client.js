@@ -37,6 +37,10 @@ const isChatEntry = (e) => /^(say|signal|sayRadio|signalRadio|sayGlass|signalGla
 const isChat = (e) => e.k === 'chat' || /^(say|signal)/.test(e.key);
 const rv = (sc, k) => (sc && sc[k] ? sc[k].v : null);
 const rvt = (sc, k) => (sc && sc[k] ? sc[k].t : null);
+const SPECIALTY = {
+  ren: '손이 조용하고 빠르다 — 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 15% 빠름',
+  akechi: '먼저 친다 — 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%. 내려다보기·길 살피기로 좀비 종류와 남은 물건까지 안다',
+};
 const markLabel = (m) => m.tag === 'hid' ? `${iname(m.item)} 숨겨 둠` : m.tag === 'custom' ? m.text : MARK_TEXT[m.tag];
 function featText(f) {
   const a = { ...f.a };
@@ -454,6 +458,8 @@ const ui = {
     this.renderQuick(v);
     this.renderTask(v);
     this.renderNoise(v);
+    this.renderStreak(v);
+    this.renderSurv(v);
     this.renderOverlook(v);
     this.renderTips(v);
     this.renderInput(v);
@@ -539,7 +545,8 @@ const ui = {
     const sts = m.status.map((k) => `<div class="sd"><span class="st${['bleed', 'bitten', 'fever', 'tremor', 'down'].includes(k) ? ' bad' : ''}">${esc(this.stName(k, m))}</span><span>${esc(STATUS_DESC[k])}</span></div>`).join('');
     const me = `<div class="card me"><div class="ch">${this.avatar(m.role)}<div class="cn"><b>${esc(NAMES[m.role])}</b><span class="cs">가방 ${m.load}/${v.cfg.cap}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}</span></div></div>
       ${row('heart', 'hp', '체력', m.hp)}${row('bolt', 'st', '기력', m.stamina)}${row('snow', 'cold', '추위', m.cold)}
-      ${sts ? `<div class="sds">${sts}</div>` : '<p class="dim" style="margin:0">이상 없음</p>'}</div>`;
+      ${sts ? `<div class="sds">${sts}</div>` : '<p class="dim" style="margin:0">이상 없음</p>'}
+      <div class="spec"><b>특기</b><span>${esc(SPECIALTY[m.role])}</span></div></div>`;
     const seen = !!p.zone;
     const where = p.rel === 'same' && seen ? '곁에 있다' : p.rel === 'glass' && seen ? '창 너머' : `보이지 않는다 · 마지막: ${zname(p.lastSeen.zone)} ${clock(p.lastSeen.t)}`;
     const pt = `<div class="card${seen ? '' : ' far'}"><div class="ch">${this.avatar(p.role)}<div class="cn"><b>${esc(NAMES[p.role])}</b><span class="cs">${esc(where)}</span></div></div>
@@ -705,7 +712,6 @@ const ui = {
     const g = goalsOf(v, this), h = this.hintNow;
     const gb = [];
     if (h) for (const b of h.btns) if (!b.move && b.sheet !== 'route') gb.push(hbtn(b));
-    if (v.skip && !m.skipVote) gb.push(cmd(`${clock(v.skip.to)}까지 넘기자`, 'skip', ' inv'));
     if (busWindow(v)) { const Lg = ledger(v); gb.push(btn(`05:00 차 · 탄다 ${Lg.canRide ? '가능' : '불가'} / 남는다 아침 ${Lg.mornings}번`, 'data-sheet="goals"')); }
     out.push(card('지금 할 일', '', `<p>${esc(g.main)}</p>${h && h.text ? `<p class="dim">${esc(h.text)}</p>` : ''}`, gb, ' ngoal'));
     out.push(card(esc(ZONE_TEXT[zid].name), '이 구역', `<p class="dim"></p>`, [btn('주변 탐색', 'data-act="search"', ' inv')], ' zone'));
@@ -1015,7 +1021,9 @@ const ui = {
     const pn = NAMES[v.partner.role];
     const ZN = { eaves: '처마', checkpoint: '검문대', market: '상점가', pump: '급수소' };
     const row = (o) => {
-      const st = !o.vis ? (o.heard ? '어둠 · 소리' : '어둠') : o.zombie ? (o.zombie.ty === 'horde' ? '무리' : o.zombie.st === 'dormant' ? '웅크린 것' : '좀비') : '조용';
+      const ak = v.role === 'akechi';
+      const zt = o.zombie ? (o.zombie.ty === 'horde' ? '무리' : ak ? `${(ZTYPE_TEXT[o.zombie.ty] || ZTYPE_TEXT.walker).pre}좀비` : o.zombie.st === 'dormant' ? '웅크린 것' : '좀비') : '조용';
+      const st = !o.vis ? (o.heard ? '어둠 · 소리' : '어둠') : zt + (o.loot == null ? '' : o.loot ? ' · 남은 것 있음' : ' · 털림');
       const say = !o.vis ? `${ZN[o.zone]} 쪽은 안 보여.${o.heard ? ' 소리는 나.' : ''}` : o.zombie ? `${ZN[o.zone]}에 ${o.zombie.ty === 'horde' ? '무리가' : '하나'} 있어.` : `${ZN[o.zone]}은 조용해.`;
       const cls = !o.vis ? 'dark' : o.zombie ? 'hot' : '';
       return `<button type="button" class="ov ${cls}" data-cmd='${esc(JSON.stringify({ type: 'say', text: say }))}' title="눌러서 알리기"><b>${ZN[o.zone]}</b><span>${st}</span>${o.partner ? `<i>${esc(pn)}</i>` : ''}</button>`;
@@ -1041,6 +1049,50 @@ const ui = {
     if (el.innerHTML !== html) el.innerHTML = html;
     el.title = door ? `옥상 문 버틸 힘 ${door.hp} / ${door.max}` : `소음 ${v.zone.noise} / ${max} — 가득 차면 몰려온다`;
   },
+  // 방금 뒤졌다: 한 번 더 욕심낼까, 지금 빠질까 — 장면 위에 뜨는 카드
+  renderStreak(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#streakCard');
+    const t = v.me.task;
+    const k = v.zone.streak;
+    const show = k && !v.me.dead && !v.me.asleep && !v.me.carrying && !(t && t.kind !== 'tug') && !(v.zone.zombie && v.zone.zombie.st !== 'dormant');
+    if (!show) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'streakCard'; wrap.appendChild(el); }
+    const max = v.zone.noiseMax || 99, now = v.zone.noise, after = now + k.next;
+    const pct = (x) => Math.min(100, Math.round((x / max) * 100));
+    const risky = after >= max, warn = !risky && pct(after) >= 70;
+    const html = `<div class="sk-h">${k.n}번째 뒤짐${k.deepLeft > 0 ? ' · 더 깊이 있다' : ''}</div>
+      <div class="sk-g"><span class="now" style="width:${pct(now)}%"></span><span class="add" style="left:${pct(now)}%;width:${Math.max(0, pct(after) - pct(now))}%"></span></div>
+      <div class="sk-n">소음 ${pct(now)}% → <b>${pct(after)}%</b>${risky ? ' · 몰려온다!' : warn ? ' · 아슬아슬' : ''}</div>
+      <div class="sk-b"><button class="btn sm${risky ? ' risk' : ''}" data-cmd="search">한 번 더</button><button class="btn sm inv" data-sheet="map">빠지기</button></div>`;
+    el.hidden = false;
+    el.className = risky ? 'crit' : warn ? 'warn' : '';
+    if (el.innerHTML !== html) el.innerHTML = html;
+  },
+  // 생존 HUD: 며칠째·다음 버스 / 비축(마지막 본 것) / 옥상 문(마지막 본 것) / 소음 / 시간 넘기기
+  renderSurv(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#survHud');
+    if (!el) { el = document.createElement('div'); el.id = 'survHud'; wrap.after(el); }
+    if (v.phase !== 'play' || v.me.dead) { el.hidden = true; return; }
+    const m = v.me;
+    const left = Math.max(0, v.busAt - v.t), hh = Math.floor(left / 60), mm = Math.round(left % 60);
+    const bus = v.busHere ? '와 있다' : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
+    const st = m.lastStock;
+    const stock = st ? `물${st.water} 식${st.food}<small>${clock(st.t)}</small>` : '<small>못 봄</small>';
+    const d = v.zone.door ? { ...v.zone.door, t: v.t, live: true } : m.lastDoor;
+    const df = d ? (d.broken ? 0 : d.hp / d.max) : null;
+    const door = d ? `${d.broken ? '부서짐' : Math.round(df * 100) + '%'}${d.live ? '' : `<small>${clock(d.t)}</small>`}` : '<small>모름</small>';
+    const nmax = v.zone.noiseMax;
+    const nf = nmax ? Math.min(1, v.zone.noise / nmax) : null;
+    const noise = nf == null ? '<small>—</small>' : Math.round(nf * 100) + '%';
+    const cell = (k, val, cls = '') => `<span class="sv${cls}"><i>${k}</i><b>${val}</b></span>`;
+    let skip = '';
+    if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}까지 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
+    const html = `<div class="svr">${cell(`D${v.day} · 버스`, bus, left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
+    el.hidden = false;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  },
   renderTask(v) {
     const t = v.me.task;
     let html = '';
@@ -1052,14 +1104,6 @@ const ui = {
       const bar = t.prog !== null ? `<span class="bar"><i style="width:${t.prog * 100}%"></i></span><span class="sec">${secs(t.left)}초</span>` : '';
       html = `<span class="cap">${esc(name)}${state}</span>${bar}<button class="btn sm" data-cmd="cancel">그만</button>`;
     } else if (v.me.asleep) html = '<span class="cap">잠든 중</span>';
-    else if (v.zone.streak && !v.me.dead && !(v.zone.zombie && v.zone.zombie.st !== 'dormant')) {
-      // 방금 뒤졌다: 한 번 더 욕심낼까, 지금 빠질까
-      const k = v.zone.streak, max = v.zone.noiseMax || 99, after = v.zone.noise + k.next;
-      const risky = after >= max;
-      html = `<span class="cap">${k.n}번째${k.deepLeft > 0 ? ' · 더 깊이' : ''}${risky ? ' · 몰려온다!' : ''}</span>
-        <button class="btn sm${risky ? ' risk' : ''}" data-cmd="search" title="소음 +${k.next}">한 번 더 +${k.next}</button>
-        <button class="btn sm" data-sheet="map">빠지기</button>`;
-    }
     $('#task').hidden = !html;
     this.set('task', html);
   },

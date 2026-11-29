@@ -9,7 +9,7 @@ export const other = (r) => (r === 'ren' ? 'akechi' : 'ren');
 export const CFG = {
   MS_PER_MIN: 400,         // 밤(18~06시): 게임 1분 = 실제 0.4초 → 밤 12시간 약 5분
   DAY_MS_PER_MIN: 500,     // 낮(06~18시): 게임 1분 = 실제 0.5초 → 낮 12시간 6분
-  OPENING_MS: 3000,        // 첫날 밤 22:00~00:30(여는 장면): 게임 1분 = 실제 3초
+  OPENING_MS: 2000,        // 첫날 밤 22:00~00:30(여는 장면): 게임 1분 = 실제 2초(약 5분)
   OPENING_END: 150,        //   여는 장면이 끝나는 시각(00:30 검문 마감)
   // 반응해야 하는 시간은 시계 속도와 상관없이 실제 시간으로 잰다(ms)
   APPROACH_MS: 12000, WARN_MS: 6000, STUN_MS: 12000, LUNGE_AGAIN_MS: 3000,
@@ -63,6 +63,9 @@ export const CFG = {
   HALLU_EVERY: [25, 55],   // 환청 간격(게임 분)
   FROST_MAX: 8, FROST_MIN: 6,  // 서리 글씨: 최대 글자 수 · 녹기까지(게임 분)
   CARVE_MAX: 20, CARVE_DUR: 2, // 벽 새김: 최대 글자 수 · 걸리는 시간
+  // 렌 · 아케치 특기
+  REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
+  AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
   PAINKILLER: 30,          // 진통제: 기력 회복량
   LAST_DUR: 1.5,           // 전환 전 마지막 선택에 걸리는 시간(게임 분) — 그 사이 곁에 있으면 붙잡을 수 있다
   STEP: 0.1,               // 내부 계산 단위(게임 분)
@@ -468,7 +471,8 @@ function overlookView(s, r) {
   if (p.zone !== 'roof' || p.asleep || p.dead) return null;
   return OVERLOOK_ZONES.map((z) => {
     const vis = canSee(s, z), zz = zombieIn(s, z);
-    return { zone: z, vis, zombie: vis && zz ? { ty: zz.ty || 'walker', st: zz.st } : null, heard: !vis && (s.noise[z] || 0) >= 2, noise: vis ? Math.round((s.noise[z] || 0) * 10) / 10 : null, partner: vis && o.zone === z && !o.dead && !o.boarded };
+    const loot = r === 'akechi' && vis ? itemsAt(s, z).some((i) => !i.found && i.hidden && !i.hiddenBy) : null;
+    return { zone: z, vis, loot, zombie: vis && zz ? { ty: zz.ty || 'walker', st: zz.st } : null, heard: !vis && (s.noise[z] || 0) >= 2, noise: vis ? Math.round((s.noise[z] || 0) * 10) / 10 : null, partner: vis && o.zone === z && !o.dead && !o.boarded };
   });
 }
 
@@ -549,6 +553,7 @@ function startTask(s, r, kind, dur, data = {}, opts = {}) {
   // 후유증: 팔을 잃으면 손일이 느리고, 다리를 잃으면 부축 없이는 걸음이 느리다
   if (HANDWORK.has(kind) && armLost(p)) dur *= CFG.ONEHAND_MULT * (lostOf(p).filter((x) => ARMS.includes(x)).length > 1 ? 1.4 : 1);
   if ((kind === 'move' || kind === 'retreat') && legsLost(p) && !p.supportedBy) dur *= CFG.LEG_MULT;
+  if (r === 'ren' && ((kind === 'search' && ZONES[p.zone].outside) || kind === 'brew' || kind === 'reinforce')) dur /= CFG.REN_FAST;
   p.task = { kind, dur, prog: 0, data, paused: false, blockedBy: null, interruptible: !!opts.interruptible, contested: false };
   // 달려듦 예고 중에 하던 일을 새로 시작하면 위험을 감수한 것으로 본다
   if (z && z.st === 'warn' && !['retreat', 'move', 'fight', 'push'].includes(kind)) { p.stance = 'persist'; p.autoGuard = false; }
@@ -981,6 +986,7 @@ function stepPlayer(s, r, d) {
     emit(s, 'exhausted', r, p.zone, {});
   } else if (p.exhausted && p.stamina >= 25) p.exhausted = false;
   if (p.zone === 'dorm' && (!p.lastStock || s.t - p.lastStock.t >= 1)) p.lastStock = { ...stockCounts(s), t: s.t };
+  if ((p.zone === 'dorm' || p.zone === 'roof') && (!p.lastDoor || s.t - p.lastDoor.t >= 1)) p.lastDoor = { hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, locked: s.roofDoor.locked, t: s.t };
   // 거들기·함께 들기 정리
   if (p.task && p.task.kind === 'help' && !(o.zone === p.zone && o.task && HELPABLE.has(o.task.kind))) p.task = null;
   if (p.carryHelp && (s.players[p.carryHelp].zone !== p.zone || !isHeavy(s, r))) { s.players[p.carryHelp].carrying = null; p.carryHelp = null; }
@@ -1114,6 +1120,7 @@ export function fightWin(s, r, z) {
   if (z.st === 'stun') w += CFG.FIGHT_STUN;
   if (z.st === 'dormant') w += CFG.SLEEPER_AMBUSH;
   if (z.ty === 'horde') w -= CFG.HORDE_FIGHT;
+  if (r === 'akechi' && !z.struck) w += CFG.AKECHI_FIRST;
   if (lostOf(p).includes('rarm')) w -= CFG.RARM_FIGHT; // 오른팔을 잃으면 무기도 제대로 못 쥔다
   else { const wp = weaponOf(s, r, 'fight'); if (wp) w += CFG.WEAPONS[wp.kind].fight; }
   if (lostOf(p).includes('larm')) w -= CFG.LARM_FIGHT;
@@ -1247,7 +1254,7 @@ function complete(s, r, t) {
         if (i.found || !i.hidden) continue;
         if (p.searches[z] >= i.hidden[r]) { i.found = true; found.push(i.kind); if (i.hiddenBy && i.hiddenBy !== r) feat(s, 'foundHidden', { who: r, by: i.hiddenBy, item: i.kind, zone: z }); }
       }
-      addNoise(s, z, searchNoise(z, st.n));
+      addNoise(s, z, searchNoise(z, st.n) * (r === 'ren' ? CFG.REN_QUIET : 1));
       if (ZONES[z].outside && DEEP_LOOT[z] && st.n >= 2) {
         s.deep = s.deep || {};
         const key = z + '_' + dayOf(s.t), used = s.deep[key] || 0;
@@ -1378,7 +1385,7 @@ function complete(s, r, t) {
         wound(s, p, z, Math.max(0.05, CFG.FIGHT_BITE - (W ? W.keep : 0)));
         z.st = 'approach'; z.until = s.t + rt(s, CFG.LUNGE_AGAIN_MS);
       } else if (z) {
-        z.hp -= 1;
+        z.hp -= 1; z.struck = true;
         if (z.hp > 0) { emit(s, 'zHit', r, p.zone, { zo: z.zo, of: z.of, ty: z.ty, item: wp ? wp.kind : null }); z.st = 'stun'; z.until = s.t + rt(s, CFG.STUN_MS); }
         if (z.hp <= 0) {
           delete s.zombies[z.id];
@@ -1508,6 +1515,7 @@ function complete(s, r, t) {
       if (p.zone === 'roof') prev.alley = { v: s.routes.alley, t: s.t };
       p.scouted = prev;
       emit(s, 'scout', r, p.zone, { main: prev.main.v, alley: prev.alley ? prev.alley.v : null });
+      if (r === 'akechi') for (const z of ['market', 'pump', 'pharmacy']) log(s, r, 'self', 'scoutLoot.self', { zone: z, left: itemsAt(s, z).some((i) => !i.found && i.hidden && !i.hiddenBy) });
       break;
     }
     case 'board':
@@ -2712,7 +2720,7 @@ export function viewFor(s, r, sinceLog = 0) {
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
     overlook: overlookView(s, r),
-    streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
+    streak: p.searchStreak && p.searchStreak.zone === p.zone && s.t - p.searchStreak.t <= 20 ? { n: p.searchStreak.n, next: Math.round(searchNoise(p.zone, p.searchStreak.n + 1) * (r === 'ren' ? CFG.REN_QUIET : 1) * 10) / 10, deepLeft: DEEP_LOOT[p.zone] ? CFG.DEEP_CAP - ((s.deep || {})[p.zone + '_' + dayOf(s.t)] || 0) : 0 } : null,
     door: p.zone === 'dorm' || p.zone === 'roof' ? { locked: s.roofDoor.locked, hp: Math.round(s.roofDoor.hp ?? CFG.DOOR_HP), max: CFG.DOOR_MAX, broken: !!s.roofDoor.broken, scratching: !!Object.values(s.zombies).find((z) => z.zone === 'roof') && s.roofDoor.locked } : null,
     gate: p.zone === 'checkpoint' || p.zone === 'dorm' ? { open: s.checkpointOpen } : null,
     glass: ZONES[p.zone].glass || null,
@@ -2773,7 +2781,7 @@ export function viewFor(s, r, sinceLog = 0) {
     load: bagLoad(s, r), thirst: p.thirst, hunger: p.hunger, cap: stamCap(p), boarded: p.boarded, dead: p.dead,
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
-    lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role],
+    lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
   };
   const tug = s.tug && s.tug[r] ? { item: s.items[s.tug.item] ? s.items[s.tug.item].kind : '', mine: s.tug[r], theirs: s.tug[other(r)] } : null;
   const v = {

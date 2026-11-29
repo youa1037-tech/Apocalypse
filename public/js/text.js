@@ -643,6 +643,7 @@ export const LOG = {
   paBusGone: '[안내] 이송 차량이 출발했습니다. 다음 차량은 미정입니다.',
   'dayStart.self': (a) => `— ${a.day}일째. —`,
   'scout.self': (a) => `큰길: ${a.main === 'crowd' ? '무리가 몰려 있다' : '조용하다'}.` + (a.alley ? ` 뒷골목: ${a.alley === 'crowd' ? '무리가 몰려 있다' : '조용하다'}.` : ''),
+  'scoutLoot.self': (a) => `${a.zone}: ${a.left ? '아직 뒤질 거리가 남아 보인다' : '이미 털린 자리다'}.`,
   'scout.same': '{who:이} 멀리 길을 살핀다.',
   'crowd.self': (a) => `${a.route === 'main' ? '큰길' : '뒷골목'}에 무리가 몰려 있었다. 따라붙었다!`,
   crowdFollow: (a) => `처마 밑 창밖으로 무언가 따라붙었다. ${j(a.who, '이')} 큰길에서 끌고 온 것들이다.`,
