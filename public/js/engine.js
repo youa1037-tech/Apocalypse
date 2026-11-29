@@ -28,6 +28,7 @@ export const CFG = {
   NOISE_SPAWN_NIGHT: 3.5,  // 밤에는 소음 조금만 쌓여도 몰려온다
   TURN_AFTER: 120,         // 이동 제한 뒤 억제하지 못하면 이만큼 지나 그 자리에서 전환
   LAST_SCENE: 30, LAST_SCENE_MS: 120000, // (예전) 전환 뒤 마지막 장면 — 지금은 판이 이어진다
+  ZUNTIE: 6,               // 묶인 몸이 손목 타이를 비틀어 끊는 데 걸리는 시간(게임 분)
   GHOST_SIGNALS: 3, // 유령이 하루에 보낼 수 있는 신호 수
   ZHOLD: 2, ZHOLD_ADD: 2, // 좀비가 된 쪽이 하루에 '멈칫'할 수 있는 횟수, 한 번에 늦추는 분
   ZMOVE: 4, // 좀비 몸으로 옆 구역까지 가는 데 걸리는 분
@@ -117,7 +118,7 @@ export const isDay = (t) => { const h = clockOf(t) / 60; return h >= 6 && h < 18
 export const msPerMin = (t) => (t < CFG.OPENING_END ? CFG.OPENING_MS : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
 const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t);
-const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2 };
+const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0 };
 const FAR = new Set(['checkpoint-market', 'checkpoint-pump']);
 export const isFar = (a, b) => FAR.has([a, b].sort().join('-'));
 const HELPABLE = new Set(['search', 'fill', 'fixRadio', 'build']);
@@ -234,10 +235,16 @@ export const PERCEIVE = {
   pipeStart:    P({ same: 'see', glass: 'see' }),
   pipe:         P({ self: 'self', same: 'see' }),
   shout:        P({ self: 'self', same: 'hear', glass: 'hear', door: 'hear', near: 'hear' }),
+  // 입마개·케이블 타이
+  zMuzzle:      P({ self: 'self', same: 'see' }),
+  zTie:         P({ self: 'self', same: 'see' }),
+  zUntie:       P({ self: 'self', same: 'see' }),
+  zUntieSelf:   P({ self: 'self', same: 'see', glass: 'see' }),
+  zBite:        P({ self: 'self', same: 'see' }),
 };
 // 기억에 남는(함께 목격 카드 후보) 사건
 const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'inspectFail', 'signDone', 'pullWin', 'pullLose', 'block', 'zDown', 'push', 'cover',
-  'showWound', 'give', 'inject', 'lockDone', 'tugEnd', 'diagShared', 'symptom', 'restrict']);
+  'showWound', 'give', 'inject', 'lockDone', 'tugEnd', 'diagShared', 'symptom', 'restrict', 'zMuzzle', 'zTie']);
 const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
 
 // ── 물건 ───────────────────────────────────────────────────
@@ -288,7 +295,7 @@ export function createGame(seed, now, opts = {}) {
   addItem(s, 'water', { bag: 'ren' });
   addItem(s, 'radio_broken', { bag: 'akechi' });
   // 구호함
-  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food']) addItem(s, k, { box: true });
+  for (const k of ['kit', 'suppressant', 'bandage', 'blanket', 'water', 'food', 'muzzle', 'ties']) addItem(s, k, { box: true });
   addItem(s, 'jug', { box: true }, { data: { left: 0 } }); // 빈 물통 하나
   // 상점가: 한정된 물자. 뒤질수록(각자 탐색 횟수) 더 깊이 있는 게 나온다
   for (const [k, need] of [['water', 1], ['food', 1], ['plank', 1], ['water', 2], ['plank', 2], ['cloth', 2], ['food', 2], ['battery', 3], ['water', 3], ['food', 3], ['bandage', 4], ['food', 4]]) {
@@ -437,6 +444,11 @@ const itemsAt = (s, z) => Object.values(s.items).filter((i) => i.loc.zone === z)
 const boxItems = (s) => Object.values(s.items).filter((i) => i.loc.box);
 const sillItems = (s) => Object.values(s.items).filter((i) => i.loc.sill);
 const zombieIn = (s, z) => Object.values(s.zombies).find((zb) => zb.zone === z);
+// 입마개를 쓰고 손목이 묶인 몸: 달려들지 않고 묶은 사람을 따라다닌다
+const tame = (z) => !!(z && z.of && z.muzzled && z.tiedTo);
+const bodyOf = (s, r) => Object.values(s.zombies).find((x) => x.of === r) || null;
+const muzzleItem = (s, r) => bagOf(s, r).find((i) => i.kind === 'muzzle') || bagOf(s, r).find((i) => i.kind === 'cloth') || null;
+
 const occupants = (s, z) => ROLES.filter((r) => s.players[r].zone === z && !s.players[r].dead && !s.players[r].boarded);
 const hasKind = (s, r, k) => bagOf(s, r).find((i) => i.kind === k);
 const mult = (p) => (p.bite && p.bite.stage >= 1 && (!p.bite.suppressed || p.bite.penalty) ? 1.5 : 1);
@@ -498,7 +510,7 @@ export function skipOk(s) {
   if (s.phase !== 'play' || s.paused) return false;
   if (s.scene) return false;
   if (!ROLES.every((r) => s.players[r].zone === 'dorm')) return false;
-  if (!s.roofDoor.locked || zombieIn(s, 'dorm') || s.tug) return false;
+  { const zd = zombieIn(s, 'dorm'); if (!s.roofDoor.locked || (zd && !tame(zd)) || s.tug) return false; }
   return true;
 }
 function skipTarget(s) {
@@ -561,6 +573,14 @@ function stepDead(s) {
         p.ghost = { left: CFG.GHOST_SIGNALS, day: today };
         log(s, r, 'self', 'zombieGone.self', {});
       } else {
+        if (p.zuntie && s.t >= p.zuntie.at) {
+          p.zuntie = null;
+          if (z.tiedTo) {
+            z.tiedTo = null;
+            if (!z.muzzled) { z.st = 'approach'; z.until = s.t + rt(s, CFG.APPROACH_MS); } else z.st = 'idle';
+            emit(s, 'zUntieSelf', r, z.zone, { zo: z.zo, of: z.of, ty: z.ty });
+          }
+        }
         if (p.zmove && s.t >= p.zmove.at) {
           const from = z.zone, to = p.zmove.to; p.zmove = null;
           if (!zombieIn(s, to) || zombieIn(s, to) === z) {
@@ -583,7 +603,15 @@ function deadCmd(s, r, cmd) {
   const p = s.players[r], o = s.players[other(r)];
   const z = p.turned && !p.ghost ? Object.values(s.zombies).find((x) => x.of === r) : null;
   if (z) {
+    if (cmd.type === 'zuntie') {
+      if (!z.tiedTo) return ERR('notTied');
+      if (p.zuntie) return ERR('already');
+      p.zuntie = { at: s.t + CFG.ZUNTIE };
+      log(s, r, 'self', 'zUntieStart.self', {});
+      return OK;
+    }
     if (cmd.type === 'zmove') {
+      if (z.tiedTo) return ERR('zTied');
       const to = cmd.to;
       if (!ZONES[z.zone].exits.includes(to)) return ERR('notHere');
       if (to === 'dorm' && !(z.zone === 'roof' && !s.roofDoor.locked)) return ERR('zNoDorm');
@@ -909,6 +937,7 @@ function crowdResolve(s, r, how) {
   } else log(s, r, 'self', 'crowdRun.self', {});
 }
 function stepZombie(s, z) {
+  if (tame(z)) { z.st = 'idle'; z.until = 0; return; }
   const here = occupants(s, z.zone);
   if (z.zone === 'roof' && !s.roofDoor.locked && occupants(s, 'dorm').length && !here.length) {
     z.entered = (z.entered || 0) + CFG.STEP;
@@ -1009,6 +1038,7 @@ export function fightWin(s, r, z) {
 function wound(s, target, z, prob, dmgGraze = 15) {
   if (s.biteMode === 'none') prob = 0;
   if (s.biteMode === 'prog' || s.biteMode === 'non') prob = Math.max(prob, 0.95);
+  if (z.muzzled) prob = 0; // 입마개: 물 수 없다
   if (rng(s) < prob && !target.bite) {
     const prog = s.biteMode === 'prog' ? true : s.biteMode === 'non' ? false : rng(s) < 0.5;
     target.bite = {
@@ -1028,6 +1058,7 @@ function wound(s, target, z, prob, dmgGraze = 15) {
   if (target.hp <= 0) target.down = true;
 }
 function resolveLunge(s, z, here) {
+  if (z.muzzled) { emit(s, 'zBite', null, z.zone, { zo: z.zo, of: z.of, ty: z.ty }); return; }
   const safe = (p) => p.task && (p.task.kind === 'retreat' || p.task.kind === 'move');
   const ps = here.map((r) => s.players[r]).filter((p) => !safe(p));
   // 노출: 하던 일 계속(위험 감수) · 엄호 · 맞서기/밀어내기 도중. 그 외(경계)는 확실히 피한다.
@@ -1060,6 +1091,7 @@ function complete(s, r, t) {
       const to = t.data.to;
       if (passBlockReason(s, p, to)) { log(s, r, 'self', 'moveFail.self', { zone: to }); return; }
       const carried = p.supporting && s.players[p.supporting].zone === p.zone ? p.supporting : null;
+      const ledBody = (() => { const zb = bodyOf(s, o.role); return zb && zb.tiedTo === r && zb.zone === p.zone ? zb : null; })();
       const helper = p.carryHelp && s.players[p.carryHelp].zone === p.zone ? p.carryHelp : null;
       p.zone = to;
       if (helper) { s.players[helper].zone = to; log(s, helper, 'self', 'carryMove.self', { zone: to, who: r }); if (to === 'dorm') feat(s, 'carryHome', { who: r, to: helper }); }
@@ -1101,7 +1133,13 @@ function complete(s, r, t) {
         else if ((to === 'market' || to === 'pump') && rng(s) < (isDay(s.t) ? (to === 'pump' ? 0.15 : 0.25) : 0.8)) spawnZombie(s, to);
       }
       if (carried) { s.players[carried].zone = to; log(s, carried, 'self', 'carried.self', { zone: to, who: r }); }
-      if (zombieIn(s, to)) log(s, r, 'self', 'zHere.self', {});
+      if (ledBody) {
+        ledBody.zone = to; ledBody.st = 'idle'; ledBody.until = 0;
+        s.players[o.role].zmove = null; s.players[o.role].zuntie = null; s.players[o.role].zone = to;
+        log(s, o.role, 'self', 'dragged.self', { zone: to, who: r });
+        log(s, r, 'self', 'zLed.self', { zo: ledBody.zo, of: ledBody.of, ty: ledBody.ty });
+      }
+      if (zombieIn(s, to) && !tame(zombieIn(s, to))) log(s, r, 'self', 'zHere.self', {});
       break;
     }
     case 'search': {
@@ -1688,6 +1726,38 @@ export function applyCommand(s, r, cmd, now) {
       p.supporting = o.role; o.supportedBy = r;
       emit(s, 'support', r, p.zone, { to: o.role });
       return OK;
+    // 좀비가 된 상대의 몸: 비틀거리는 틈에 입마개 → 케이블 타이로 손목을 묶으면 끌고 다닐 수 있다
+    case 'muzzle': {
+      const it = muzzleItem(s, r);
+      const zb = o.dead ? bodyOf(s, o.role) : null;
+      if (!zb || zb.zone !== p.zone) return ERR('noBody');
+      if (zb.muzzled) return ERR('already');
+      if (!it) return ERR('needMuzzle');
+      if (!(zb.st === 'stun' || zb.tiedTo === r)) return ERR('zTooClose');
+      delete s.items[it.id];
+      zb.muzzled = it.kind; if (tame(zb)) zb.st = 'idle';
+      emit(s, 'zMuzzle', r, p.zone, { zo: zb.zo, of: zb.of, ty: zb.ty, item: it.kind });
+      return OK;
+    }
+    case 'tie': {
+      const zb = o.dead ? bodyOf(s, o.role) : null;
+      if (!zb || zb.zone !== p.zone) return ERR('noBody');
+      if (zb.tiedTo) return ERR('already');
+      if (!hasKind(s, r, 'ties')) return ERR('needTies');
+      if (!(zb.muzzled || zb.st === 'stun')) return ERR('zTooClose');
+      zb.tiedTo = r; if (tame(zb)) { zb.st = 'idle'; zb.until = 0; }
+      Object.assign(s.players[o.role], { zmove: null, zuntie: null });
+      emit(s, 'zTie', r, p.zone, { zo: zb.zo, of: zb.of, ty: zb.ty });
+      return OK;
+    }
+    case 'untie': {
+      const zb = o.dead ? bodyOf(s, o.role) : null;
+      if (!zb || zb.zone !== p.zone || !zb.tiedTo) return ERR('notTied');
+      zb.tiedTo = null; s.players[o.role].zuntie = null;
+      if (!zb.muzzled) { zb.st = 'approach'; zb.until = s.t + rt(s, CFG.APPROACH_MS); }
+      emit(s, 'zUntie', r, p.zone, { zo: zb.zo, of: zb.of, ty: zb.ty });
+      return OK;
+    }
     case 'block': {
       const ot = o.task;
       if (!ot || !ot.interruptible || ot.contested || ot.blockedBy) return ERR('cantBlock');
@@ -2151,7 +2221,10 @@ function turn(s, r) {
   const old = zombieIn(s, p.zone);
   if (old) delete s.zombies[old.id];
   spawnZombie(s, p.zone, { of: r, force: true });
-  const zz = zombieIn(s, p.zone); if (zz) { zz.st = 'approach'; zz.until = s.t + rt(s, CFG.APPROACH_MS); }
+  const zz = zombieIn(s, p.zone);
+  if (zz) {
+    zz.st = 'approach'; zz.until = s.t + rt(s, CFG.APPROACH_MS);
+  }
   // 판은 이어진다: 전환된 쪽은 좀비가 된 몸으로 배회하고, 살아남은 쪽은 계속 버틴다
   s.flags = s.flags || {}; s.flags.lost = s.flags.lost || { who: r, t: s.t, cause: 'turned', day: dayOf(s.t) };
   p.zhold = { left: CFG.ZHOLD, day: dayOf(s.t) };
@@ -2397,7 +2470,7 @@ export function viewFor(s, r, sinceLog = 0) {
     floor: itemsAt(s, p.zone).filter((i) => i.found || i.hiddenBy === r).map((i) => ({ ...itemView(s, i, r), hid: !i.found })),
     box: p.zone === 'dorm' ? boxItems(s).map((i) => itemView(s, i, r)) : null,
     sill: ZONES[p.zone].sill && !s.base.boards ? sillItems(s).map((i) => itemView(s, i, r)) : null,
-    zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
+    zombie: zb ? { ty: zb.ty || 'walker', zo: zb.zo, of: zb.of, muzzled: !!zb.muzzled, tiedTo: zb.tiedTo || null, tame: tame(zb), hp: zb.hp, maxHp: zb.maxHp || zb.hp, odds: fightWin(s, r, zb), weapon: (weaponOf(s, r, 'fight') || {}).kind || null, pusher: (weaponOf(s, r, 'push') || {}).kind || null, st: zb.st, left: zb.st === 'warn' || zb.st === 'approach' || zb.st === 'stun' ? Math.max(0, zb.until - s.t) : null, leftMs: zb.st === 'approach' ? Math.max(0, zb.until - s.t) * msPerMin(s.t) / (s.speed || 1) : null } : null,
     noise: Math.round(s.noise[p.zone] * 10) / 10,
     noiseMax: ZONES[p.zone].outside ? noiseMax(s) : null,
     overlook: overlookView(s, r),
@@ -2444,8 +2517,9 @@ export function viewFor(s, r, sinceLog = 0) {
     bag: bagOf(s, r).map((i) => itemView(s, i, r)), mobile: selfMobile(p), multi: mult(p),
     searched: p.searches[p.zone] || 0, listened: p.listened, pipe: p.pipe, skipVote: p.skipVote,
     status: statusOf(s, p), turned: !!p.turned, lastScene: null,
+    canMuzzle: !!muzzleItem(s, r), hasTies: !!hasKind(s, r, 'ties'),
     ghost: p.ghost ? { left: p.ghost.left, max: CFG.GHOST_SIGNALS } : null,
-    body: p.dead && p.turned && !p.ghost ? (() => { const z = Object.values(s.zombies).find((x) => x.of === r); return z ? { zone: z.zone, st: z.st, moving: p.zmove ? { to: p.zmove.to, left: Math.max(0, p.zmove.at - s.t) } : null, hold: p.zhold ? p.zhold.left : 0, holdMax: CFG.ZHOLD, exits: ZONES[z.zone].exits.map((to) => ({ to, ok: !(to === 'dorm' && !(z.zone === 'roof' && !s.roofDoor.locked)) && !zombieIn(s, to) })), prey: occupants(s, z.zone).length > 0 } : null; })() : null,
+    body: p.dead && p.turned && !p.ghost ? (() => { const z = Object.values(s.zombies).find((x) => x.of === r); return z ? { zone: z.zone, st: z.st, muzzled: !!z.muzzled, tied: z.tiedTo || null, untie: p.zuntie ? Math.max(0, p.zuntie.at - s.t) : null, untieMax: CFG.ZUNTIE, moving: p.zmove ? { to: p.zmove.to, left: Math.max(0, p.zmove.at - s.t) } : null, hold: p.zhold ? p.zhold.left : 0, holdMax: CFG.ZHOLD, exits: ZONES[z.zone].exits.map((to) => ({ to, ok: !z.tiedTo && !(to === 'dorm' && !(z.zone === 'roof' && !s.roofDoor.locked)) && !zombieIn(s, to) })), prey: occupants(s, z.zone).length > 0 } : null; })() : null,
     lost: s.flags && s.flags.lost ? { who: s.flags.lost.who, cause: s.flags.lost.cause } : null,
     load: bagLoad(s, r), thirst: p.thirst, hunger: p.hunger, cap: stamCap(p), boarded: p.boarded, dead: p.dead,
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
