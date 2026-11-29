@@ -70,6 +70,7 @@ export const CFG = {
   BEACON_PULL: 0.5,
   // 커피: 렌만 숙직실 전기포트로 내린다. 물 1 + 커피 가루 1 → 탁자에 머그 두 잔
   COFFEE_DUR: 3, MUG_HOT: 30, THERMOS_HOT: 360, COFFEE_WARM: 15, COFFEE_ST: 5,
+  JOURNAL_MAX: 300,
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -1714,6 +1715,15 @@ export function applyCommand(s, r, cmd, now) {
   if (!p) return ERR('noRole');
   if (cmd.type === 'dev') return devCmd(s, cmd, now);
   if (s.phase === 'prologue') return prologueCmd(s, r, cmd, now);
+  // 일기: 언제든, 시간도 안 들고 아무에게도 안 보인다(결산에서 비밀 시트와 함께 펼칠 수 있다)
+  if (cmd.type === 'journal') {
+    const text = String(cmd.text || '').replace(/\s+$/g, '').slice(0, CFG.JOURNAL_MAX);
+    if (!text.trim()) return ERR('bad');
+    const p = s.players[r]; p.journal = p.journal || [];
+    p.journal.push({ t: Math.round(s.t), day: dayOf(s.t), zone: p.zone, text });
+    if (p.journal.length > 60) p.journal.shift();
+    return OK;
+  }
   if (s.phase === 'morning') return morningCmd(s, r, cmd, now);
   if (s.phase === 'result') return resultCmd(s, r, cmd, now);
   if (p.dead && p.turned && !p.ghost && cmd.type === 'say') {
@@ -3043,6 +3053,7 @@ export function viewFor(s, r, sinceLog = 0) {
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
       coffeeReady: r === 'ren' && p.zone === 'dorm' && [...bagOf(s, r), ...dormStock(s)].some((i) => i.kind === 'coffee'),
+      journal: p.journal || [],
       beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
       penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
   };
@@ -3131,6 +3142,8 @@ function resultCard(s, r) {
   const RV = s.reveal || {}, both = !!(RV.ren && RV.akechi), o = other(r);
   card.reveal = { me: RV[r] || null, partner: !!RV[o], both, partnerOpen: both && !!s.disclose[o] };
   card.secrets[r] = secretsOf(s, r);
+  card.journal = { [r]: s.players[r].journal || [] };
+  if (both && s.disclose[o]) card.journal[o] = s.players[o].journal || [];
   if (both && s.disclose[o]) { card.secrets[o] = secretsOf(s, o); card.partnerLog = s.logs[o].slice(-300); }
   for (const q of ROLES) {
     const p = s.players[q];
