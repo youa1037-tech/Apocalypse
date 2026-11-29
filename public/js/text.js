@@ -21,6 +21,11 @@ import { ART } from './art.js';
 // ───────────────────────────────────────────────────────────
 
 export const NAMES = { ren: '렌', akechi: '아케치' };
+// 물린 자리 · 잘린 자리
+export const PART_TEXT = { larm: '왼팔', rarm: '오른팔', lleg: '왼다리', rleg: '오른다리', torso: '어깨' };
+export const COVER_TEXT = { larm: '소매', rarm: '소매', lleg: '바짓단', rleg: '바짓단', torso: '옷깃' };
+const pt = (a) => PART_TEXT[a.part] || '팔';
+const cv = (a) => COVER_TEXT[a.part] || '소매';
 // 얼굴 칸 그림: 직접 그린 그림 경로를 넣으면 이름 첫 글자 대신 쓴다. 예: { ren: 'img/ren.png', akechi: 'img/akechi.png' }
 export const AVATARS = { ren: ART.renAv, akechi: ART.akechiAv };
 // 스탠딩(코코포리아식 탈): 표정별 그림 경로. 채팅에서 '@웃음 대사'처럼 쓰면 그 표정이 뜬다.
@@ -114,6 +119,7 @@ export const ITEM_TEXT = {
   syringe: { name: '주사기', desc: '조제대에서 억제제·진단 키트를 만들 때 쓴다.' },
   alcohol: { name: '소독용 알코올', desc: '조제대에서 진통제·붕대를 만들 때 쓴다.' },
   painkiller: { name: '진통제', desc: '먹으면 기력 +30. 탈진에서 일어난다.' },
+  saw: { name: '쇠톱', desc: '물린 팔이나 다리를 골든타임 안에 잘라 낼 때 쓴다. 지혈할 붕대나 천도 있어야 한다.' },
   ties: { name: '케이블 타이', desc: '입마개를 쓴 좀비의 손목을 묶으면 끌고 다닐 수 있다.' },
   jug: { name: '물통', desc: '최대 물 6번 분량. 가방 2칸. 4번 분량을 넘으면 무겁다.' },
   result: { name: '진단 결과지', desc: '' },
@@ -128,7 +134,7 @@ export const ITEM_TEXT = {
 export const RESULT_TEXT = { clear: '물림 흔적 없음', prog: '진행성', non: '비진행성' };
 
 export const TASK_TEXT = {
-  brace: '옥상 문 버티기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택',
+  brace: '옥상 문 버티기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택', amputate: '절단', carve: '새기기',
   move: '이동', retreat: '후퇴', search: '탐색', pick: '줍기', drop: '내려놓기', give: '건네기', sill: '창틀에 두기',
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
@@ -140,6 +146,7 @@ export const TASK_TEXT = {
 export const FEAT_TEXT = {
   doorBroke: () => '옥상 문이 부서졌다.',
   brew: (a) => `${j(a.who, '이')} 약국 조제대에서 ${j(iname(a.item), '을')} 만들었다.`,
+  amputate: (a) => (a.self ? `${j(NAMES[a.who], '이')} 스스로 ${j(PART_TEXT[a.part], '을')} 잘라 냈다.` : `${j(NAMES[a.who], '이')} ${NAMES[a.to]}의 ${j(PART_TEXT[a.part], '을')} 잘라 냈다.`),
   heldBack: (a) => `${j(a.who, '이')} 마지막을 고르려다 붙잡혔다.`,
   reinforce: (a) => `${j(NAMES[a.who] || a.who, '이')} 옥상 문을 판자로 덧댔다.`,
   ration: (a) => { const w = a.kind === 'water' ? '물' : '식량'; return a.split ? `마지막 ${w}을 반씩 나눴다.` : a.bothGave ? `둘 다 마지막 ${w}을 양보했다. 아무도 손대지 않았다.` : `${j(NAMES[a.giver] || a.giver, '이')} ${NAMES[a.taker] || a.taker}에게 마지막 ${w}을 양보했다.`; },
@@ -169,6 +176,7 @@ export const zlabel = (a) => (a.ty === 'horde' ? `좀비 떼(${ORIGINS[a.zo] ?? 
 // 상태 꼬리표
 export const STATUS_TEXT = {
   down: '쓰러짐', bleed: '출혈', scratch: '긁힘', bitten: '물림', fever: '발열', tremor: '떨림', suppressed: '억제',
+  lost_larm: '왼팔 없음', lost_rarm: '오른팔 없음', lost_lleg: '왼다리 없음', lost_rleg: '오른다리 없음',
   exhausted: '탈진', frozen: '얼어붙음', thirst: '갈증', hunger: '허기', heavy: '무거움',
 };
 // 상태 설명(상태 시트)
@@ -176,7 +184,11 @@ export const STATUS_DESC = {
   down: '체력이 바닥났다. 움직일 수 없고, 좀비에게 무방비다. 붕대로 일으킬 수 있다.',
   bleed: '체력이 조금씩 빠진다. 붕대를 감으면 멎는다.',
   scratch: '긁힌 자국. 곧 아문다.',
-  bitten: '물린 자리. 진행성인지는 진단 키트로 안다.',
+  bitten: '물린 자리. 진행성인지는 진단 키트로 안다. 팔·다리라면 물린 뒤 20분 안에 잘라 내면 감염이 멈춘다.',
+  lost_larm: '왼팔이 없다. 손일이 느리고, 물이 든 물통은 혼자 들면 무겁다.',
+  lost_rarm: '오른팔이 없다. 맞서기 승산이 크게 떨어지고 무기를 제대로 쥘 수 없다. 손일도 느리다.',
+  lost_lleg: '왼다리가 없다. 혼자 걸으면 아주 느리다. 상대가 부축하면 함께 옮겨 간다.',
+  lost_rleg: '오른다리가 없다. 혼자 걸으면 아주 느리다. 상대가 부축하면 함께 옮겨 간다.',
   fever: '열이 오른다. 강행할수록 기력이 더 든다.',
   tremor: '다리에 힘이 들어가지 않는다. 억제하지 못하면 곧 전환된다.',
   suppressed: '억제제로 진행이 멈춰 있다(이틀).',
@@ -497,6 +509,11 @@ export function storyLines(f) {
     if (LM[f.lastMeal.o]) out.push(LM[f.lastMeal.o]);
   }
   if (f.penOffered) out.push(`${j(N(f.penHolder), '이')} 먼저 펜을 내밀었다.${f.penWritten ? ' 이름이 적혔다.' : f.penRefused ? ' “아직은.”' : ''}`);
+  for (const m of f.amps || []) {
+    const P = PART_TEXT[m.part];
+    out.push(m.by === m.who ? `${m.day}일, ${j(N(m.who), '은')} 스스로 ${j(P, '을')} 잘라 냈다.${m.late ? ' 늦었다.' : ''}` : `${m.day}일, ${j(N(m.by), '이')} ${N(m.who)}의 ${j(P, '을')} 잘라 냈다.${m.late ? ' 늦었다.' : ''}`);
+  }
+  if (f.slipped) for (const r of Object.keys(f.slipped)) out.push(`${j(N(r), '은')} 덮어 둔 상처로 검문을 지나갔다.`);
   return out;
 }
 
@@ -568,8 +585,8 @@ export const LOG = {
   replayLine: (a) => `녹음 — 지직… ${a.who} 「${a.text}」`,
   'care.self': '{to}의 상처에 붕대를 감아 주었다.',
   'care.same': '{who:이} 상처에 붕대를 감아 준다.',
-  'careBite.self': '{to}의 왼팔에 잇자국이 있다.',
-  'careSeen.self': '{who:이} 왼팔의 잇자국을 봤다.',
+  'careBite.self': '{to}의 {part}에 잇자국이 있다.',
+  'careSeen.self': '{who:이} 잇자국을 봤다.',
   'lean.self': '{to}에게 어깨를 빌려주었다. 둘이 기대어 눈을 감는다.',
   'lean.same': '{who:이} 어깨를 내준다. 둘이 기대어 눈을 감는다.',
   'lean.glass': '창 너머로 둘이 기대어 앉은 게 보인다.',
@@ -643,8 +660,8 @@ export const LOG = {
   'crowd.radio': '지직— 숨이 찬 소리, 그 뒤로 여럿의 발소리.',
   'board.self': '재검사를 통과했다. 차에 오른다.',
   'board.same': '{who:이} 차에 오른다.',
-  'boardFail.self': '재검사. 검사원이 왼팔에서 손을 멈춘다. “탈 수 없습니다.”',
-  'boardFail.same': '검사원이 {who}의 왼팔을 보고 고개를 젓는다.',
+  'boardFail.self': '재검사. 검사원의 손이 {part}에서 멈춘다. “탈 수 없습니다.”',
+  'boardFail.same': '검사원이 {who}의 {part:을} 보고 고개를 젓는다.',
   'death.self': (a) => a.cause === 'turned' ? '열이 머리끝까지 차오른다. 더는 내가 아니다.' : a.cause === 'self' ? '더 늦기 전에 골랐다. 내 이름을 기억하는 채로.' : '더는 움직일 수 없다.',
   'death.same': (a) => a.cause === 'turned' ? `${j(a.who, '이')} 일어선다. 눈이 다르다.` : a.cause === 'self' ? `${j(a.who, '이')} 조용히 쓰러진다. 전환되기 전이었다.` : `${j(a.who, '이')} 더는 움직이지 않는다.`,
   'death.glass': '창 너머에서 {who:이} 쓰러진다.',
@@ -672,6 +689,49 @@ export const LOG = {
   'enter.same': '{who:이} 들어온다.',
   'enter.glass': '창 너머에 {who:이} 나타난다.',
   'moveFail.self': '{zone} 쪽 길이 막혀 있다.',
+  // 골든타임 절단 — 수단 묘사 없이, 결과와 곁의 손만
+  'ampAsk.self': (a) => `${a.to}에게 ${j(pt(a), '을')} 내밀었다. 잘라 달라고 했다.`,
+  'ampAsk.same': (a) => `${j(a.who, '이')} ${j(pt(a), '을')} 내민다. 잘라 달라고 한다.`,
+  'ampNo.self': (a) => (a.mine ? '내민 것을 거뒀다.' : '못 하겠다고 했다.'),
+  'ampNo.same': (a) => (a.mine ? `${j(a.who, '이')} 내민 것을 거둔다.` : `${j(a.who, '이')} 고개를 젓는다. 못 하겠다고 한다.`),
+  'ampStart.self': (a) => (a.self ? `${j(pt(a), '을')} 묶어 피를 막고, 숨을 고른다.` : `${a.to}의 ${j(pt(a), '을')} 단단히 묶는다. 손이 떨리지 않게 숨을 고른다.`),
+  'ampStart.same': (a) => (a.toMe ? `${j(a.who, '이')} 내 ${j(pt(a), '을')} 단단히 묶는다. 눈을 마주치지 않는다.` : `${j(a.who, '이')} 제 ${j(pt(a), '을')} 묶고 숨을 고른다. 혼자 할 생각이다.`),
+  'ampStart.glass': '창 너머의 {who:이} 무언가를 단단히 묶는다. 이상하게 조용하다.',
+  'ampAid.self': (a) => (a.kind === 'mouth' ? `${a.to}의 입을 손바닥으로 막아 주었다.` : `${a.to}의 손을 꽉 잡았다.`),
+  'ampAid.same': (a) => (a.kind === 'mouth' ? `${j(a.who, '이')} 손바닥으로 입을 막아 준다. 소리가 그 안에서 죽는다.` : `${j(a.who, '이')} 손을 꽉 잡는다. 놓지 않는다.`),
+  'ampDone.self': (a) => (a.self ? (a.alone ? `${j(pt(a), '을')} 잘라 냈다. 아무도 손을 잡아 주지 않았다. 이를 악물었다.` : `${j(pt(a), '을')} 잘라 냈다. 잡힌 손이 아직 뜨겁다.`) : `${a.to}의 ${j(pt(a), '을')} 잘라 냈다. 열이 더 번지지 않게.`),
+  'ampDone.same': (a) => (a.toMe ? `${j(a.who, '이')} 내 ${j(pt(a), '을')} 잘라 냈다. 열은 거기서 멈췄다.` : `${j(a.who, '이')} 제 ${j(pt(a), '을')} 잘라 냈다.`),
+  'ampDone.glass': '창 너머에서 누군가 무너지듯 주저앉는다.',
+  'ampDone.door': (a) => (a.mouth ? '문 너머에서 짓눌린 신음.' : '문 너머에서 비명이 터졌다가 끊긴다.'),
+  'ampDone.near': (a) => (a.mouth ? '어딘가에서 짓눌린 신음.' : '어딘가에서 비명이 터졌다.'),
+  'ampDone.radio': '지직— 숨을 삼키는 소리. 그리고 긴 침묵.',
+  'ampLate.self': (a) => (a.self ? '잘라 냈다. 그런데 늦었다. 열은 이미 어깨를 넘었다.' : `${a.to}의 ${j(pt(a), '을')} 잘라 냈다. 늦었다. 열은 이미 넘어가 있었다.`),
+  'ampLate.same': (a) => (a.toMe ? '잘려 나갔다. 그런데 열이 가라앉지 않는다. 늦었다.' : `${j(a.who, '이')} 제 ${j(pt(a), '을')} 잘라 냈다. 얼굴이 하얗게 질린다.`),
+  'ampFail.self': (a) => (a.self ? '끝까지 하지 못했다. 피만 쏟아졌다.' : '손이 미끄러졌다. 끝까지 하지 못했다.'),
+  'ampFail.same': (a) => (a.toMe ? `${j(a.who, '이')} 끝까지 하지 못했다. 피만 쏟아진다.` : `${j(a.who, '이')} 끝까지 하지 못했다. 피가 번진다.`),
+  'ampFail.glass': '창 너머에서 누군가 웅크린 채 떨고 있다.',
+  'ampFail.door': '문 너머에서 비명.',
+  'ampFail.near': '어딘가에서 비명.',
+  // 덮어 둔 상처가 배어 나온다(상대 화면)
+  'seep.same': (a) => `${a.who}의 ${cv(a)} 끝이 젖어 있다. 어두운 색이다.`,
+  'seep.glass': (a) => `창 너머, ${a.who}의 ${cv(a)} 끝이 젖어 보인다.`,
+  // 환청 — 내 화면에만 뜬다. 진짜와 똑같은 꼴로
+  'hallu.pa': '[안내] 05시 이송 차량이 앞당겨졌습니다. 지금 검문대로 오십시오.',
+  'hallu.pa2': '[안내] 물린 분은 숙직실에서 나오십시오. 반복합니다, 물린 분은—',
+  'hallu.radio': (a) => `지직— ${a.who} 「…여기야. 문 열어 줘.」`,
+  'hallu.knock': '옥상 문을 두드리는 소리.',
+  'hallu.name': '누군가 내 이름을 부른다. 아주 가까이서.',
+  'hallu.warm': '갑자기 따뜻하다. 외투를 벗고 싶다.',
+  // 서리 글씨 · 벽 새김
+  'frost.self': '창에 입김을 불고 손끝으로 쓴다 — 「{text}」',
+  'frost.same': '{who:이} 서리 낀 창에 손끝으로 쓴다 — 「{text}」',
+  'frost.glass': '창 너머 서리에 글씨가 떠오른다. 거꾸로 읽어야 한다 — 「{text}」',
+  'frostGone': '창의 서리 글씨가 녹아 흘러내렸다. 「{text}」',
+  'carveStart.self': '벽에 날 끝을 댄다.',
+  'carveStart.same': '{who:이} 벽에 무언가를 긋기 시작한다.',
+  'carve.self': '벽에 새겼다 — 「{text}」',
+  'carve.same': '{who:이} 벽에 새겼다 — 「{text}」',
+  'carveSeen': (a) => `벽에 새긴 글씨가 그대로 있다 — 「${a.text}」 (${a.day}일째, ${a.by})`,
   'brewStart.self': (a) => `조제대에 재료를 늘어놓는다 — ${iname(a.item)}.`,
   'brewStart.same': '{who:이} 조제대 앞에서 약병을 고른다.',
   'brewDone.self': (a) => `${j(iname(a.item), '을')} 만들었다.`,
@@ -736,10 +796,10 @@ export const LOG = {
   'stash.same': '{who:이} 구호함에 {item:을} 넣는다.',
 
   // ★ 검문
-  'inspectPass.self': '검사원이 양팔을 확인하고 손목에 출입 띠를 감아 준다.',
+  'inspectPass.self': (a) => (a.slip ? '검사원의 손전등이 덮어 둔 자리를 훑고 지나간다. 손목에 출입 띠가 감긴다.' : a.lost && a.lost.length ? `검사원이 잘린 자리(${a.lost.map((x) => PART_TEXT[x]).join(', ')})를 한참 들여다본다. 열은 없다. 출입 띠가 감긴다.` : '검사원이 양팔을 확인하고 손목에 출입 띠를 감아 준다.'),
   'inspectPass.same': '{who:이} 소매를 걷어 보이고 검사를 통과한다.',
-  'inspectFail.self': '검사원의 손전등이 왼팔에서 멈춘다. “들어갈 수 없습니다.”',
-  'inspectFail.same': '검사원이 {who}의 소매를 걷는다. 왼팔에 잇자국. 출입이 거부된다.',
+  'inspectFail.self': '검사원의 손전등이 {part}에서 멈춘다. “들어갈 수 없습니다.”',
+  'inspectFail.same': '검사원이 {who}의 {cover:을} 걷는다. {part}에 잇자국. 출입이 거부된다.',
   'inspectFail.near': '검문대 쪽에서 실랑이하는 목소리가 들린다.',
 
   // ★ 서명과 개입
@@ -800,11 +860,11 @@ export const LOG = {
   'knock.near': '어디선가 두드리는 소리.',
 
   // ★ 상처
-  'showWound.self': '소매를 걷어 상처를 보였다.',
-  'showWound.same': '{who:이} 왼팔 소매를 걷는다. 잇자국.',
-  'showWound.glass': '창 너머의 {who:이} 소매를 걷어 팔을 내민다. 잇자국 같은 것이 보인다.',
-  'sleeve.self': '소매를 내려 상처를 덮었다.',
-  'sleeve.same': '{who:이} 소매를 내린다.',
+  'showWound.self': (a) => (a.part ? `${j(cv(a), '을')} 걷어 상처를 보였다.` : '잘린 자리를 보였다.'),
+  'showWound.same': (a) => (a.part ? `${j(a.who, '이')} ${pt(a)} ${j(cv(a), '을')} 걷는다. 잇자국.` : `${j(a.who, '이')} 잘린 자리를 보인다.`),
+  'showWound.glass': '창 너머의 {who:이} {cover:을} 걷어 보인다. 잇자국 같은 것이 보인다.',
+  'sleeve.self': '{cover:을} 내려 상처를 덮었다.',
+  'sleeve.same': '{who:이} {cover:을} 내린다.',
 
   // 좀비
   'zAppear.same': (a) => `어둠 속에서 ${zlabel(a)}가 비틀거리며 다가온다.`,
@@ -818,9 +878,9 @@ export const LOG = {
   'graze.near': '몸싸움하는 소리.',
   'graze.radio': '무전 너머로 거친 숨소리.',
   // ★ 물림
-  'bite.self': (a) => `${zlabel(a)}가 왼팔을 물었다! ${a.dmg}의 피해.`,
-  'bite.same': (a) => `${zlabel(a)}가 ${a.who}의 왼팔을 물었다! ${a.dmg}의 피해.`,
-  'bite.glass': '창 너머의 {who:이} 왼팔을 움켜쥔다.',
+  'bite.self': (a) => `${zlabel(a)}가 ${j(pt(a), '을')} 물었다! ${a.dmg}의 피해.${a.part && a.part !== 'torso' ? ' (20분 안이라면 잘라 낼 수 있다)' : ''}`,
+  'bite.same': (a) => `${zlabel(a)}가 ${a.who}의 ${j(pt(a), '을')} 물었다! ${a.dmg}의 피해.`,
+  'bite.glass': '창 너머의 {who:이} {part:을} 움켜쥔다.',
   'bite.door': '문 너머에서 몸싸움하는 소리와 짧은 신음.',
   'bite.near': '어딘가에서 몸싸움하는 소리와 짧은 신음.',
   'bite.radio': '무전 너머로 짧은 비명과 잡음.',
@@ -1011,8 +1071,8 @@ export const LOG_ROLE = {
     'pipe.same': (a) => (a.found ? '아케치가 배수관 뒤에서 뭔가를 떼어 낸다. 주머니에 넣는 손이 빠르다.' : null),
     'block.self': (a) => (a.kind === 'sign' ? '종이를 손바닥으로 눌렀다. (손이 먼저 나갔다.)' : null),
     'block.same': (a) => (a.kind === 'sign' ? '아케치의 손바닥이 종이를 누른다. 펜이 멈췄다. 이유는 말하지 않는다.' : null),
-    'sleeve.self': '소매를 내려 상처를 덮었다. (아무렇지 않은 얼굴이라면 자신 있다.)',
-    'sleeve.same': '아케치가 소매를 끝까지 내린다. 장갑 낀 손목까지.',
+    'sleeve.self': (a) => `${j(cv(a), '을')} 내려 상처를 덮었다. (아무렇지 않은 얼굴이라면 자신 있다.)`,
+    'sleeve.same': (a) => (cv(a) === '소매' ? '아케치가 소매를 끝까지 내린다. 장갑 낀 손목까지.' : `아케치가 ${j(cv(a), '을')} 끝까지 내린다.`),
     'lean.same': '아케치가 말없이 어깨를 내준다. 이쪽은 보지 않는다.',
     'care.same': '아케치가 붕대를 감아 준다. 손끝이 생각보다 조심스럽다.',
     'offerNo.same': '아케치가 고개를 젓는다. “동정이라면 사양이야.”',
@@ -1023,8 +1083,8 @@ export const LOG_ROLE = {
     'pipe.same': (a) => (a.found ? '렌이 배수관 뒤에서 뭔가를 떼어 낸다. 처음부터 거기 있는 걸 알았다는 손놀림이다.' : '렌이 배수관 뒤를 더듬다 손을 뺀다. 아쉬운 기색을 숨기지 못한다.'),
     'block.self': (a) => (a.kind === 'sign' ? '종이를 손바닥으로 눌렀다.' : null),
     'block.same': (a) => (a.kind === 'sign' ? '렌의 손바닥이 종이를 누른다. 늘 그렇듯 이유보다 손이 먼저다.' : null),
-    'sleeve.self': '소매를 내려 상처를 덮었다.',
-    'sleeve.same': '렌이 소매를 내린다. 아무렇지 않은 척이 서툴다.',
+    'sleeve.self': (a) => `${j(cv(a), '을')} 내려 상처를 덮었다.`,
+    'sleeve.same': (a) => `렌이 ${j(cv(a), '을')} 내린다. 아무렇지 않은 척이 서툴다.`,
     'lean.same': '렌이 어깨를 내준다. 거절할 이유를 찾다가, 그만둔다.',
     'care.same': '렌이 붕대를 감아 준다. 아프냐고 한 번도 묻지 않는다.',
     'offerNo.same': '렌이 고개를 젓는다. “괜찮아.” 괜찮지 않은 얼굴로.',
@@ -1050,6 +1110,8 @@ function fmtWith(tpl, key, a = {}, viewer) {
     item: a.item ? iname(a.item) : '',
     zone: a.zone ? zname(a.zone) : '',
     text: a.text || '',
+    part: a.part ? PART_TEXT[a.part] || a.part : '',
+    cover: a.part ? COVER_TEXT[a.part] || '소매' : '소매',
   };
   if (tpl === undefined) return '…';
   if (typeof tpl === 'function') {

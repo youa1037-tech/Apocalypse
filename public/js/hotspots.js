@@ -15,7 +15,7 @@ const ZONE_SPOTS = {
       cmd: m.pipe ? null : { type: 'pipe' }, off: !!m.pipe, hot: !m.pipe && m.role === 'ren',
     });
     // 숙직실 창 — 두드리기
-    out.push({ id: 'window', x: 112, y: 33, w: 48, h: 34, label: '창 두드리기', cmd: { type: 'knock' }, lt: true });
+    out.push({ id: 'window', x: 112, y: 33, w: 48, h: 34, label: v.zone.frost ? `서리 「${v.zone.frost.text}」` : '창 두드리기', cmd: { type: 'knock' }, lt: true, hot: !!(v.zone.frost && !v.zone.frost.mine) });
     // 창틀 — 물건 두기·가져오기
     out.push({ id: 'sill', x: 106, y: 66, w: 60, h: 8, label: '창틀', sheet: 'bag', la: 'l' });
     // 눈 바닥 — 주변 뒤지기
@@ -60,7 +60,7 @@ const ZONE_SPOTS = {
     else door = { label: locked ? '옥상 문 열기' : '옥상 문 잠그기', cmd: { type: locked ? 'unlock' : 'lock' }, hot: !locked && !v.isDay };
     out.push({ id: 'door', x: 152, y: 20, w: 30, h: 44, lt: true, ...door });
     out.push({ id: 'bed', x: 56, y: 28, w: 50, h: 54, label: '쉬기', cmd: { type: 'rest' }, lt: true });
-    out.push({ id: 'win', x: 10, y: 18, w: 36, h: 36, label: '창 두드리기', cmd: { type: 'knock' } });
+    out.push({ id: 'win', x: 10, y: 18, w: 36, h: 36, label: v.zone.frost ? `서리 「${v.zone.frost.text}」` : '창 두드리기', cmd: { type: 'knock' }, hot: !!(v.zone.frost && !v.zone.frost.mine) });
     out.push({ id: 'stove', x: 14, y: 64, w: 18, h: 18, label: '거점 정비', sheet: 'near', la: 'l' });
     const pin = (to, label, side, y) => { const e = ex(to); if (e) out.push({ id: 'go-' + to, x: side === 'l' ? 0 : 184, y, w: 8, h: 14, label, move: to, off: !!e.why, pin: side }); };
     pin('checkpoint', '◀ 검문대', 'l', 58); pin('roof', '옥상 ▶', 'r', 66);
