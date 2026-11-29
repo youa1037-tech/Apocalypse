@@ -2221,6 +2221,67 @@ body.sheet-open:has(#prompt:not([hidden])) #sheetBody{padding-bottom:min(42vh,24
 /* 먼저 떠난 쪽: 몸을 쓰는 버튼은 흐리게(일지·지도는 그대로) */
 body.is-dead #bAct,body.is-dead #bBag,body.is-dead #bNear{opacity:.35}
 body.is-dead #goalbar{opacity:.5}
+
+/* ══ HUD 장식 레이어 — 잘린 모서리·꺾쇠·눈금·스캔라인·조준 원 (흑백) ══ */
+:root{--hud-ink:#0B0D10;--hud-snow:#F4F5F6;--hud-line:#9AA0A6;--hud-mid:#5A5F66}
+/* 바탕: 아주 옅은 격자 */
+body.ingame #app{background-image:linear-gradient(rgba(11,13,16,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(11,13,16,.035) 1px,transparent 1px);background-size:24px 24px}
+/* 장면 위 HUD */
+.hud-scene{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden;border-radius:inherit}
+.hud-scene .hc{position:absolute;width:16px;height:16px;border:0 solid var(--hud-snow);opacity:.85}
+.hud-scene .hc.tl{left:6px;top:6px;border-width:2px 0 0 2px}
+.hud-scene .hc.tr{right:6px;top:6px;border-width:2px 2px 0 0}
+.hud-scene .hc.bl{left:6px;bottom:6px;border-width:0 0 2px 2px}
+.hud-scene .hc.br{right:6px;bottom:6px;border-width:0 2px 2px 0}
+.hud-scene .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px)}
+.hud-scene .sweep{position:absolute;left:0;right:0;height:22%;top:-22%;background:linear-gradient(180deg,transparent,rgba(244,245,246,.07) 70%,rgba(244,245,246,.16));animation:hudSweep 6s linear infinite}
+.hud-scene .ruler{position:absolute;left:3px;top:22%;bottom:22%;width:6px;background:repeating-linear-gradient(180deg,rgba(244,245,246,.55) 0 1px,transparent 1px 8px);opacity:.6}
+.hud-scene .ruler::after{content:'';position:absolute;left:0;top:50%;width:10px;height:2px;background:var(--hud-snow)}
+.hud-scene .readout{position:absolute;right:52px;top:9px;font:600 9px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;color:rgba(244,245,246,.78);white-space:nowrap;text-shadow:0 0 6px rgba(0,0,0,.8)}
+.hud-scene .readout b{font-weight:800;color:var(--hud-snow)}
+.hud-scene .readout i{display:inline-block;width:6px;height:6px;margin-right:5px;background:var(--hud-snow);animation:hudBlink 1.2s steps(2) infinite;vertical-align:0}
+.hud-scene .alert{position:absolute;left:50%;top:9px;transform:translateX(-50%);display:none;font:800 9px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.2em;color:var(--hud-ink);background:repeating-linear-gradient(-45deg,var(--hud-snow) 0 6px,#C9CCD0 6px 12px);padding:4px 8px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+body.danger .hud-scene .alert{display:block;animation:hudBlink .7s steps(2) infinite}
+body.danger .hud-scene .hc{border-color:#FB7185}
+body.is-dead .hud-scene .scan{background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 2px)}
+body.is-dead .hud-scene .readout b::after{content:' · SIGNAL LOST'}
+@media (max-width:380px){.hud-scene .readout{display:none}}
+@keyframes hudSweep{to{top:100%}}
+@keyframes hudBlink{50%{opacity:.25}}
+/* 좀비가 보이는 자리: 조준 원 */
+.hs.danger::before{content:'';position:absolute;left:50%;top:44%;width:min(70%,90px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(251,113,133,.9);box-shadow:0 0 0 5px rgba(251,113,133,.15),inset 0 0 0 7px transparent,inset 0 0 0 8px rgba(251,113,133,.55);animation:hudSpin 4s linear infinite;background:conic-gradient(from 0deg,transparent 0 80%,rgba(251,113,133,.35) 80% 84%,transparent 84%)}
+.hs.danger::after{content:'';position:absolute;left:50%;top:44%;width:min(86%,112px);aspect-ratio:1;transform:translate(-50%,-50%);background:linear-gradient(rgba(251,113,133,.85),rgba(251,113,133,.85)) center/2px 26% no-repeat,linear-gradient(90deg,rgba(251,113,133,.85),rgba(251,113,133,.85)) center/26% 2px no-repeat;-webkit-mask:radial-gradient(circle,transparent 0 22%,#000 22%);mask:radial-gradient(circle,transparent 0 22%,#000 22%)}
+@keyframes hudSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+/* 대사창: 바깥 꺾쇠 + 잘린 모서리 */
+body.ingame #dlg::before,body.ingame #dlg::after{content:'';position:absolute;width:14px;height:14px;border:0 solid var(--hud-snow);pointer-events:none;z-index:2}
+body.ingame #dlg::before{right:-3px;top:-3px;border-width:2px 2px 0 0}
+body.ingame #dlg::after{left:-3px;bottom:-3px;border-width:0 0 2px 2px}
+/* 목표 줄: 왼쪽 경고 줄무늬 + 오른쪽 눈금 */
+body.ingame #goalbar{position:relative}
+body.ingame #goalbar::after{content:'';position:absolute;right:26px;bottom:3px;width:56px;height:4px;background:repeating-linear-gradient(90deg,var(--hud-line) 0 1px,transparent 1px 6px);opacity:.8;pointer-events:none}
+body.ingame #goalbar .gk{clip-path:polygon(0 0,100% 0,calc(100% - 5px) 100%,0 100%);padding-right:9px}
+/* 위급 선택지 판 */
+body.ingame #prompt{position:relative;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+body.ingame #prompt::before{content:'';position:absolute;right:10px;top:8px;width:28px;height:6px;background:repeating-linear-gradient(90deg,var(--hud-snow) 0 4px,transparent 4px 7px);opacity:.7}
+body.ingame #prompt::after{content:'';position:absolute;left:0;bottom:0;width:38%;height:3px;background:repeating-linear-gradient(-45deg,var(--hud-snow) 0 4px,transparent 4px 8px);opacity:.55}
+body.ingame #prompt .btn{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+/* 진행 막대: 칸 나뉜 게이지 */
+body.ingame .taskbar .bar{height:8px;background:repeating-linear-gradient(90deg,var(--hud-line) 0 6px,transparent 6px 8px);opacity:1}
+body.ingame .taskbar .bar i{background:repeating-linear-gradient(90deg,var(--hud-ink) 0 6px,transparent 6px 8px)}
+/* 아래 도구 버튼: 잘린 모서리 + 눈금 */
+body.ingame .toolbar .tb{position:relative;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+body.ingame .toolbar .tb::after{content:'';position:absolute;left:50%;bottom:4px;width:18px;height:2px;transform:translateX(-50%);background:repeating-linear-gradient(90deg,var(--hud-line) 0 2px,transparent 2px 4px);opacity:.7}
+/* 상단 내 상태·전송 버튼 */
+body.ingame #me,body.ingame #sayBtn{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+/* 창(시트): 잘린 모서리 + 제목줄 장식 + 옆 눈금 */
+body.ingame #sheet .sheet{clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)}
+body.ingame #sheet .shead{padding-left:22px}
+body.ingame #sheet .shead::before{content:'';position:absolute;left:8px;top:50%;width:8px;height:8px;transform:translateY(-50%) rotate(45deg);border:2px solid var(--hud-ink);z-index:1}
+body.ingame #sheet .shead b{position:relative}
+body.ingame #sheet .shead b::after{content:'';display:inline-block;width:40px;height:6px;margin-left:10px;vertical-align:middle;background:repeating-linear-gradient(-45deg,var(--hud-ink) 0 3px,transparent 3px 6px);opacity:.55}
+body.ingame #sheet #sheetBody{background-image:linear-gradient(90deg,transparent calc(100% - 7px),transparent 0),repeating-linear-gradient(180deg,rgba(11,13,16,.18) 0 1px,transparent 1px 12px);background-size:auto,4px 100%;background-position:0 0,right 3px top 0;background-repeat:no-repeat}
+body.ingame #sheet .li,body.ingame #sheet .it{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+@media (prefers-reduced-motion:reduce){.hud-scene .sweep,.hs.danger::before,.hud-scene .readout i,body.danger .hud-scene .alert{animation:none}}
 </style>
 </head>
 <body>
@@ -3025,6 +3086,32 @@ body.is-dead #goalbar{opacity:.5}
       }
     }
   }).observe(title, { childList: true, characterData: true, subtree: true });
+})();
+</script>
+
+<script>
+(() => {
+  // 장면 위 HUD: 모서리 꺾쇠·스캔라인·눈금자·좌표 표시. 장면이 다시 그려져도 한 번만 붙인다
+  const wrap = document.getElementById('scenewrap');
+  if (!wrap) return;
+  const hud = document.createElement('div');
+  hud.className = 'hud-scene'; hud.setAttribute('aria-hidden', 'true');
+  hud.innerHTML = '<div class="scan"></div><div class="sweep"></div><div class="ruler"></div><i class="hc tl"></i><i class="hc tr"></i><i class="hc bl"></i><i class="hc br"></i><div class="readout"></div><div class="alert">⚠ CONTACT</div>';
+  const canvas = document.getElementById('scene');
+  canvas.after(hud);
+  const CODE = { '외벽 처마': 'EAVES', '검문대': 'GATE', '숙직실': 'DORM', '상점가': 'MARKET', '급수소': 'PUMP', '옥상': 'ROOF', '비상계단과 옥상': 'ROOF' };
+  const NUM = { EAVES: '01', GATE: '02', DORM: '03', MARKET: '04', PUMP: '05', ROOF: '06' };
+  const out = hud.querySelector('.readout');
+  const upd = () => {
+    const title = (document.getElementById('locTitle') || {}).textContent || '';
+    const clock = ((document.getElementById('locClock') || {}).textContent || '').match(/\d+:\d+/);
+    const code = CODE[title.trim()] || 'ZONE';
+    const t = `<i></i><b>CAM ${NUM[code] || '00'}</b> · ${code} · ${clock ? clock[0] : '--:--'}`;
+    if (out.innerHTML !== t) out.innerHTML = t;
+  };
+  upd();
+  const mo = new MutationObserver(upd);
+  ['locTitle', 'locClock'].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, characterData: true, subtree: true }); });
 })();
 </script>
 </body>
