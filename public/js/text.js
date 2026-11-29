@@ -430,7 +430,7 @@ export function endingText(c, me) {
   // 마지막 밤의 약속을 한 사람만 떠난 판에서 깨뜨렸다
   if (f.n2Together && ['iWent', 'iStayed', 'iStayedAway', 'iRefused'].includes(k)) t = `${PROMISE_TEXT[me]} ${t}`;
   const tail = [];
-  if (f.n2Coffee && !gone) tail.push(k === 'together' ? '커피는 르블랑에서 갚기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '빚진 커피 한 잔이 남았다.' : '커피 한 잔은 아직 빚으로 남아 있다.');
+  if (f.n2Coffee && !gone) tail.push(me === 'ren' ? (k === 'together' ? '커피는 르블랑에 가서 주기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '줘야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 줬다.') : (k === 'together' ? '커피는 르블랑에 가서 받기로 했다.' : ['theyDied', 'theyTurned'].includes(k) ? '받아야 할 커피 한 잔이 남았다.' : '커피 한 잔은 아직 못 받았다.'));
   if (f.apronTied && !gone) tail.push(me === 'ren' ? '허리 뒤의 매듭은 아직 풀지 않았다.' : '그 매듭은 내가 묶은 거였다.');
   // 아침 배급의 기억
   const youR = me === 'ren' ? 'akechi' : 'ren';
@@ -445,7 +445,7 @@ export function endingText(c, me) {
     if (f['ghostSent_' + you]) tail.push(HAUNT_TEXT[me]);
   }
   if (f.lost && ['iDied', 'iTurned'].includes(k) && WATCH_TEXT[me][theirs]) tail.push(WATCH_TEXT[me][theirs]);
-  // 전환되기 전에 스스로 고른 마지막 / 그걸 붙잡았던 손
+  // 변하기 전에 스스로 고른 마지막 / 그걸 붙잡았던 손
   if (f.lost && f.lost.cause === 'self') tail.unshift(f.lost.who === me ? CHOSE_TEXT[me].mine : CHOSE_TEXT[me].theirs);
   if (f['held_' + me] && !(f.lost && f.lost.who === me && f.lost.cause === 'self')) tail.push(CHOSE_TEXT[me].held);
   return [t, ...tail].join(' ');
@@ -487,7 +487,7 @@ export function storyLines(f) {
   else if (f.apronHanded) out.push('앞치마는 갠 채로 렌의 손에 돌아갔다.');
   if (f.n2Together) out.push('마지막 밤, 렌은 “같이 가거나, 같이 남거나”라고 했다.');
   if (f.n2Deflect) out.push('마지막 밤, 아케치는 자기 이름 이야기를 피했다.');
-  if (f.n2Coffee) out.push('커피 한 잔이 빚으로 남았다.');
+  if (f.n2Coffee) out.push('돌아가면 커피 한 잔 — 그런 약속이 남았다.');
   if (f.n2You) out.push('“네가 타니까.” 아케치는 대답하지 않았다.');
   if (f.n2Confess) out.push(`마지막 밤, 아케치가 무전기를 꺼내 놓았다.${f.n2StillGo ? ' 렌은 그래도 가자고 했다.' : f.n2Stay ? ' 렌은 같이 남자고 했다.' : ''}`);
   { // 나눠 먹기: 어제 받은 방식을 기억했는가
@@ -918,7 +918,7 @@ export const LOG = {
   'zHit.same': (a) => `${a.who}의 반격! ${zlabel(a)}가 비틀거린다.`,
   'zHit.glass': '창 너머에서 무언가 휘청인다.',
   'zHit.near': '둔탁한 소리.',
-  'turn.self': '열이 머리끝까지 차오른다. 더는 내가 아니다.',
+  'turn.self': '열이 머리끝까지 치민다. 더는 내가 아니다.',
   'turn.same': '{who:이} 고개를 든다. 눈이 다르다.',
   'turn.glass': '창 너머의 {who:이} 이상한 각도로 고개를 꺾는다.',
   'turn.door': '문 너머에서 낮은 신음이 길게 이어진다.',

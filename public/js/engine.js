@@ -1817,7 +1817,7 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'carveStart', r, p.zone, {});
       return OK;
     }
-    // 전환되기 전에 스스로 마지막을 고른다 — 곁에 있으면 붙잡아 막을 수 있다(되돌릴 수 없음)
+    // 변하기 전에 스스로 마지막을 고른다 — 곁에 있으면 붙잡아 막을 수 있다(되돌릴 수 없음)
     case 'lastChoice': {
       if (!p.bite || p.bite.stage < 1 || p.bite.suppressed) return ERR('notNow');
       startTask(s, r, 'lastChoice', CFG.LAST_DUR, {}, { interruptible: true });
