@@ -1101,7 +1101,8 @@ const ui = {
     const max = v.zone.noiseMax || 99, now = v.zone.noise, after = now + k.next;
     const pct = (x) => Math.min(100, Math.round((x / max) * 100));
     const risky = after >= max, warn = !risky && pct(after) >= 70;
-    const html = `<div class="sk-h">${k.n}번째 뒤짐${k.deepLeft > 0 ? ' · 더 깊이 있다' : ''}</div>
+    const nx = k.n + 1, tierHint = k.deepLeft > 0 ? (nx >= 4 ? '다음엔 귀한 것도' : nx >= 3 ? '다음엔 드문 것도' : '더 깊이 있다') : '';
+    const html = `<div class="sk-h">${k.n}번째 뒤짐${tierHint ? ` · <span class="sk-r${nx >= 4 ? ' r3' : nx >= 3 ? ' r2' : ''}">${tierHint}</span>` : ''}</div>
       <div class="sk-g"><span class="now" style="width:${pct(now)}%"></span><span class="add" style="left:${pct(now)}%;width:${Math.max(0, pct(after) - pct(now))}%"></span></div>
       <div class="sk-n">소음 ${pct(now)}% → <b>${pct(after)}%</b>${risky ? ' · 몰려온다!' : warn ? ' · 아슬아슬' : ''}</div>
       <div class="sk-b"><button class="btn sm${risky ? ' risk' : ''}" data-cmd="search">한 번 더</button><button class="btn sm inv" data-sheet="map">빠지기</button></div>`;
@@ -1211,6 +1212,7 @@ const ui = {
     const track = Array.from({ length: D }, (_, i) => { const d = i + 1; return `<span class="dt${d < v.day ? ' past' : d === v.day ? ' now' : ''}${buses.includes(d) ? ' bus' : ''}"><b>${d}</b>${buses.includes(d) ? '<i>05:00</i>' : ''}</span>`; }).join('');
     const big = `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p><div class="today"><b>오늘</b><span>${esc(TODAY[Math.min(v.day, 5)] || '')}</span></div>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
     return `${big}${hl}${led}<div class="list gls">${g.list.map(row).join('')}</div>
+      ${v.buildNeed && v.have ? `<div class="sh">거점 설비 — 모으는 이유</div><div class="list gls">${Object.entries(BUILD_TEXT).map(([id, b]) => { const need = v.buildNeed[id].need; const prog = Object.entries(need).map(([k, n]) => `${iname(k)} ${Math.min(v.have[k] || 0, n)}/${n}`).join(' · '); return row({ t: b.name, d: v.base[id] ? `갖췄다 — ${b.good}` : `${prog} → ${b.good}`, done: !!v.base[id], opt: true }); }).join('')}</div>` : ''}
       ${g.bite ? `<div class="sh">물렸다면</div><div class="list gls">${g.bite.map(row).join('')}</div>` : ''}
       <div class="sh">조작</div>
       <ul class="howto"><li><b>나침반</b> — 옆 구역으로 이동. 빗금 친 칸은 지금 못 감.</li><li><b>탐색</b> — 이 구역을 뒤져 숨은 물건을 찾는다.</li><li><b>행동</b> — 검사·서명·문 잠그기·쉬기·망보기.</li><li><b>가방</b> — 물건 쓰기·건네기·창틀에 두기·구호함.</li><li><b>대화창</b> — 같은 곳이면 말, 창 너머면 손짓만, 무전이 있으면 멀리서도.</li><li>시간은 계속 흐른다. 아무것도 안 누르면 그 자리에 머문다.</li></ul>
