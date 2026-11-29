@@ -203,6 +203,14 @@ const oddsWord = (o) => (o >= 0.75 ? '승산 높음' : o >= 0.5 ? '반반' : '�
 const witnessHtml = (w) => `<span class="wt">${esc(w.text)}<span class="bar sm"><i style="width:${Math.round(w.prog * 100)}%"></i></span></span><button class="btn sm inv" data-cmd="block">${esc(w.label)}</button>`;
 
 // ── 목표와 다음 할 일(안내) ─────────────────────────────────
+// 날마다 왜 움직이는지
+const TODAY = {
+  1: '첫날 밤. 들어가서 옥상 문을 잠그고 아침까지 버틴다.',
+  2: '거리가 조용한 건 오늘 낮뿐이다. 밤부터 문을 긁는다 — 판자와 식량을 모아 둔다.',
+  3: '첫 차는 떠났다. 밤이 거칠어진다 — 판자로 문을 덧대고, 약국에서 약을 챙긴다.',
+  4: '마지막 밤이다. 무리가 지나간다 — 문을 덧대고, 내일 05:00 마지막 차를 준비한다.',
+  5: '마지막 차의 날.',
+};
 // 각자의 이유 — 자기 화면에만 보인다
 const REASON = {
   ren: '르블랑 셔터를 반만 내리고 나왔다. 둘이 살아서 돌아가 마저 내린다.',
@@ -251,7 +259,16 @@ function goalsOf(v, ui) {
   const cm = clockMin(v.t);
   const st = v.stock;
   const short = st ? Math.max(0, 2 - st.water) + Math.max(0, 2 - st.food) : null;
+  const door = v.zone.door || m.lastDoor;
+  const doorPct = door ? Math.round((door.broken ? 0 : door.hp / door.max) * 100) : null;
+  const dayItems = v.day === 2 ? [
+    { t: v.isDay ? '조용한 낮 — 지금 모아 둔다' : '조용한 낮은 끝났다', d: '오늘 낮엔 거리에 좀비가 나오지 않는다. 밤부터 문을 긁는다', done: !v.isDay },
+    { t: '창 막기 — 판자 2', d: '숙직실 거점 정비. 막아 두면 밤에 처마 쪽 긁는 소리가 들어오지 않는다 · 판자는 상점가 · 옥상', done: !!(v.base && v.base.boards) },
+  ] : v.day >= 3 && v.t < v.busAt ? [
+    { t: v.day >= (v.cfg.days || 5) - 1 ? '마지막 밤 — 옥상 문 덧대기' : '밤이 거칠어진다 — 옥상 문 덧대기', d: `판자 하나에 +40 · 버틸 힘 ${doorPct == null ? '모름' : doorPct + '%'}`, done: doorPct != null && doorPct >= 75 },
+  ] : [];
   const list = [
+    ...dayItems,
     { t: '내일 아침 물자', d: st ? `숙직실 비축 물 ${st.water} · 식량 ${st.food} — 둘이 물 2 · 식량 2 필요` : '숙직실에 있을 때 비축분이 보인다. 가방에 든 것도 아침에 쓴다', done: st ? short === 0 : false },
     { t: '상점가 다녀오기', d: '검문대 남쪽 · 큰길(빠름) / 뒷골목(느림) · 가방 5칸', opt: true },
     { t: '길 살피기', d: '옥상에서는 두 길 모두, 검문대에서는 큰길만 · 낮에만', done: !!rv(m.scouted, 'alley'), opt: true },
@@ -265,7 +282,9 @@ function goalsOf(v, ui) {
   else if (v.t < v.busAt && v.busAt - v.t < 120 && m.signed) main = '05:00 이송 차량 — 검문대 앞';
   else if (!v.isDay) main = inside ? '밤을 넘기기 — 문 잠그고 쉬기' : '밤이다 — 숙직실로';
   else if (!inside && cm >= 16.5 * 60) main = '해 지기 전에 숙직실로';
-  else if (short === null) main = '물자 구하기 — 상점가(검문대 남쪽)';
+  else if (v.quiet && !(v.base && v.base.boards) && short === 0) main = '조용한 낮 — 판자 2로 창 막기';
+  else if (v.day >= 3 && !v.isDay && doorPct != null && doorPct < 50 && inside) main = `문이 약하다 — 판자로 덧대기 (${doorPct}%)`;
+  else if (short === null) main = v.quiet ? '조용한 낮 — 상점가에서 모으기' : '물자 구하기 — 상점가(검문대 남쪽)';
   else if (short > 0) main = `내일 아침 몫 — 물 ${Math.min(2, st.water)}/2 · 식량 ${Math.min(2, st.food)}/2`;
   else main = '오늘은 버틸 만하다 — 쉬거나 더 모으거나';
   return { main, list, bite };
@@ -1190,7 +1209,7 @@ const ui = {
     const led = busWindow(v) || v.t < v.busAt ? `<div class="sh">${v.busLast ? '5일째' : '3일째'} 05:00 ${v.busLast ? '마지막' : '첫'} 이송 차량${v.busSeats === 1 ? ' (한 자리)' : ''} — 탈까, 보낼까</div>${ledgerHtml(v)}` : '';
     const D = v.cfg.days || 5, buses = (v.cfg.busDays || [3, 5]);
     const track = Array.from({ length: D }, (_, i) => { const d = i + 1; return `<span class="dt${d < v.day ? ' past' : d === v.day ? ' now' : ''}${buses.includes(d) ? ' bus' : ''}"><b>${d}</b>${buses.includes(d) ? '<i>05:00</i>' : ''}</span>`; }).join('');
-    const big = `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
+    const big = `<div class="bigg"><div class="bg-h">새벽 다섯 시까지</div><div class="bg-t">${track}</div><p>${v.day < 3 ? '3일째 05:00 첫 이송 차량은 한 자리뿐. 5일째 05:00 마지막 차는 둘 다 탈 수 있다.' : v.day < 5 ? '첫 차는 지나갔다. 5일째 05:00 마지막 이송 차량까지.' : '오늘 새벽이 마지막 차다.'} 둘이 같이 떠날지, 하나를 보낼지, 같이 남을지는 둘이 정한다.</p><div class="today"><b>오늘</b><span>${esc(TODAY[Math.min(v.day, 5)] || '')}</span></div>${v.me.dead ? '' : `<div class="why"><b>내 이유</b><span>${esc(REASON[v.role])}</span></div>`}</div>`;
     return `${big}${hl}${led}<div class="list gls">${g.list.map(row).join('')}</div>
       ${g.bite ? `<div class="sh">물렸다면</div><div class="list gls">${g.bite.map(row).join('')}</div>` : ''}
       <div class="sh">조작</div>

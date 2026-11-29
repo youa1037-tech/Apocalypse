@@ -939,7 +939,10 @@ function fire(s, ev) {
 }
 function wakeIfAsleepPA(s, r) { const p = s.players[r]; if (p.asleep) { p.asleep = false; if (p.task && p.task.kind === 'rest') p.task = null; } }
 
+// 2일째 낮은 조용하다: 밤새 군 차량이 큰길을 쓸고 갔다. 각본 좀비·변한 몸·시험 도구 말고는 나오지 않는다
+export const quietDay = (s) => dayOf(s.t) === 2 && isDay(s.t);
 export function spawnZombie(s, zone, opts = {}) {
+  if (quietDay(s) && !opts.of && !opts.dev) return;
   if (!opts.force && (Object.keys(s.zombies).length >= CFG.MAX_ZOMBIES || zombieIn(s, zone))) return;
   const id = 'z' + s.nextId++;
   const zo = Math.floor(rng(s) * CFG.ORIGINS);
@@ -1304,7 +1307,7 @@ function complete(s, r, t) {
           if (!s.flags[ck]) { s.flags[ck] = true; const pool = ['suppressant', 'kit', 'battery', 'bat']; const kind = pool[Math.floor(rng(s) * pool.length)]; addItem(s, kind, { zone: to }, CFG.WEAPONS[kind] ? { data: { dur: CFG.WEAPONS[kind].dur } } : {}); log(s, r, 'self', 'underCache.self', { item: kind }); }
         }
       } else if (t.data.route) {
-        if (s.routes[t.data.route] === 'crowd') {
+        if (s.routes[t.data.route] === 'crowd' && !quietDay(s)) {
           emit(s, 'crowd', r, to, { route: t.data.route }); s.noise[to] = Math.max(s.noise[to], 3); spawnZombie(s, to, { ty: 'horde' }); const zz = zombieIn(s, to); if (zz) { zz.st = 'approach'; zz.until = s.t + rt(s, CFG.LUNGE_AGAIN_MS); }
           if (to === 'checkpoint' && t.data.route === 'main' && rng(s) < CFG.CROWD_FOLLOW) {
             s.flags = s.flags || {}; s.flags.crowdLed = { who: r, day: dayOf(s.t) };
@@ -2366,7 +2369,7 @@ function devCmd(s, cmd, now) {
     case 'pause': s.paused = !s.paused; s.pauseReason = s.paused ? 'dev' : null; s.lastReal = now; break;
     case 'jump': { const target = +cmd.t; while (s.t < target && s.phase === 'play') step(s, Math.min(CFG.STEP, target - s.t)); break; }
     case 'biteMode': s.biteMode = cmd.v; break;
-    case 'spawn': spawnZombie(s, cmd.zone || 'eaves'); break;
+    case 'spawn': spawnZombie(s, cmd.zone || 'eaves', { dev: true }); break;
     case 'end': endRun(s, 'dev'); break;
   }
   return OK;
@@ -2578,6 +2581,9 @@ function nightEvent(s) {
   const awake = inDorm.filter((r) => !s.players[r].asleep);
   const asleep = inDorm.filter((r) => s.players[r].asleep);
   const pool = ['scratch', 'sos', 'stranger', 'quiet', 'quiet'];
+  // 밤이 갈수록 거칠어진다: 3일째 밤부터 긁는 소리가 잦아지고, 마지막 밤이 가장 심하다
+  const dN = dayOf(s.t - 360);
+  for (let i = 2; i < Math.min(dN, CFG.DAYS - 1) + (dN >= CFG.DAYS - 1 ? 2 : 0); i++) pool.push('scratch');
   if (asleep.length && awake.length) pool.push('sleeptalk', 'sleeptalk');
   s.flags = s.flags || {};
   const kind = !s.flags.manMet && s.t >= tAt(3, 18) ? 'stranger' : pickOne(s, pool);
@@ -2818,7 +2824,11 @@ function morning(s) {
     if (!p.dead && p.bite && p.bite.prog && !p.bite.suppressed && p.bite.stage >= 2) { turn(s, r); return; }
   }
   // 오늘의 길
-  s.routes = { main: rng(s) < 0.5 ? 'crowd' : 'calm', alley: rng(s) < 0.3 ? 'crowd' : 'calm' };
+  s.routes = day === 2 ? { main: 'calm', alley: 'calm' } : { main: rng(s) < 0.5 ? 'crowd' : 'calm', alley: rng(s) < 0.3 ? 'crowd' : 'calm' };
+  // 날마다 한 줄: 오늘 왜 나가야 하는지
+  const paKey = day === 2 ? 'paQuiet' : day === 3 ? 'paDay3' : day === CFG.DAYS - 1 ? 'paLastNight' : null;
+  if (day === 2) for (const [id, z] of Object.entries(s.zombies)) if (!z.of && (ZONES[z.zone].outside || z.zone === 'roof')) delete s.zombies[id]; // 밤사이 쓸려 나갔다
+  if (paKey) for (const r of ROLES) if (!s.players[r].dead && !s.players[r].boarded) log(s, r, 'pa', paKey, {});
   const moments = s.shared.filter((m) => m.t >= s.lastDiaryT).slice(-6);
   const feats = s.feats.filter((f) => f.t >= s.lastDiaryT);
   s.lastDiaryT = s.t;
@@ -2994,7 +3004,7 @@ export function viewFor(s, r, sinceLog = 0) {
     skip: skipOk(s) ? { to: skipTarget(s), partnerVote: o.skipVote } : null,
     log: s.logs[r].filter((e) => e.id > sinceLog),
     cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY, days: CFG.DAYS, busDays: CFG.BUSES.map((b) => b.day) },
-    day: dayOf(s.t), isDay: isDay(s.t), busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
+    day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5.25) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5.25),
     stock: p.zone === 'dorm' ? stockCounts(s) : null,
     gateHours: s.t >= CFG.CHECKPOINT_CLOSE,
   };
