@@ -92,6 +92,7 @@ export const CFG = {
   FIGHT_DARK: 0.1,         //   밤 바깥에서 조명 없이 싸우면 빠지는 확률
   FIGHT_BITE: 0.45,        // 맞서다 밀리면 물릴 확률(아니면 할퀴임)
   DODGE_FAIL: [0.1, 0.35], // 가만히 몸을 낮췄는데 못 피할 확률: 보통 / 기력 30 미만
+  DODGE_BITE: [0.2, 0.35], // 못 피했을 때 물릴 확률(나머지는 할퀴기): 보통 / 기력 30 미만 — 오래 버틸수록 위기가 쌓인다
   PUSH_FAIL: 0.25,         // 기력 30 미만일 때 밀어내기가 헛도는 확률
   TOUGH: 0.3,              // 단단한 좀비(두 번 쓰러뜨려야 함)가 나올 확률
   // 좀비 종류: walker 서성이는 것 · sleeper 웅크린 것(소리에 깬다) · tracker 귀 밝은 것(소리를 쫓아 옮겨 다닌다) · horde 떼(여럿)
@@ -1158,7 +1159,7 @@ function resolveLunge(s, z, here) {
   for (const p of ps) if (!exposed.includes(p)) spend(p, CFG.COST.guard);
   if (!exposed.length) {
     const t2 = ps.length ? pickOne(s, ps) : null;
-    if (t2 && rng(s) < CFG.DODGE_FAIL[t2.stamina < 30 ? 1 : 0] * (z.ty === 'horde' ? 2 : 1)) { emit(s, 'dodgeFail', t2.role, z.zone, { zo: z.zo, of: z.of, ty: z.ty }); wound(s, t2, z, 0, 10); return; }
+    if (t2 && rng(s) < CFG.DODGE_FAIL[t2.stamina < 30 ? 1 : 0] * (z.ty === 'horde' ? 2 : 1)) { emit(s, 'dodgeFail', t2.role, z.zone, { zo: z.zo, of: z.of, ty: z.ty }); wound(s, t2, z, CFG.DODGE_BITE[t2.stamina < 30 ? 1 : 0], 10); return; }
     emit(s, 'lungeMiss', null, z.zone, { zo: z.zo, of: z.of, ty: z.ty }); return;
   }
   const target = coverer || pickOne(s, exposed);
