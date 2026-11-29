@@ -462,6 +462,19 @@ export function draw(canvas, v, now) {
     const f = dr.broken ? 0 : dr.hp / dr.max;
     if (f <= 0.4) doorCracks(g, zone === 'dorm' ? { x: 154, y: 22, w: 26, h: 58 } : { x: 146, y: 50, w: 20, h: 34 }, f, dr.broken);
   }
+  // 검문대 비상등: 차양 밑 흰 등 + 떨어지는 빛 / 옥상: 계단실 벽 스위치
+  const bOn = !!(v.me.beacon && v.me.beacon.on);
+  if (zone === 'checkpoint' && bOn) {
+    const fl = Math.floor(now / 90) % 23 === 0 ? 0.5 : 1;
+    R(g, 136, 36, 14, 3, Wt); R(g, 138, 39, 10, 1, '#FDE68A');
+    for (let y = 40; y < 96; y++) { const w = 7 + (y - 40) * 0.55; R(g, 143 - w, y, w * 2, 1, `rgba(255,255,255,${0.16 * fl * (1 - (y - 40) / 70)})`); }
+    R(g, 112, 96, 62, 3, `rgba(255,255,255,${0.35 * fl})`);
+  }
+  if (zone === 'roof') {
+    R(g, 129, 40, 10, 10, B); R(g, 130, 41, 8, 8, '#4B5563');
+    R(g, 133, bOn ? 42 : 45, 2, 3, bOn ? Wt : '#9CA3AF');
+    if (bOn) { R(g, 131, 47, 2, 1, '#FB7185'); for (let y = 100; y < 120; y++) R(g, 0, y, 60 - (y - 100) * 2, 1, `rgba(255,255,255,${0.05 + (y - 100) * 0.004})`); }
+  }
   const z = v.zone.zombie;
   if (z) {
     const st = z.st;

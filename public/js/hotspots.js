@@ -75,6 +75,7 @@ const ZONE_SPOTS = {
     const door = !locked ? { label: '숙직실로', move: 'dorm' } : key ? { label: '열쇠로 열기', cmd: { type: 'unlock' }, hot: true } : { label: '옥상 문 두드리기', cmd: { type: 'knock' } };
     out.push({ id: 'door', x: 144, y: 48, w: 24, h: 38, lt: true, ...door });
     if (v.isDay) out.push({ id: 'rail', x: 0, y: 62, w: 124, h: 22, label: '길 살피기', cmd: { type: 'scout' }, hot: true, la: 'c', lt: true });
+    { const on = !!(m.beacon && m.beacon.on); out.push({ id: 'beacon', x: 127, y: 38, w: 14, h: 14, label: on ? '비상등 끄기' : '비상등 켜기', cmd: { type: 'beacon', on: !on }, hot: !on && !v.isDay, la: 'l', lt: true }); }
     out.push({ id: 'snow', x: 4, y: 88, w: 110, h: 30, label: '주변 뒤지기', cmd: { type: 'search' } });
     const e = ex('eaves'); if (e) out.push({ id: 'go-eaves', x: 0, y: 40, w: 8, h: 14, label: '◀ 비상계단', move: 'eaves', off: !!e.why, pin: 'l' });
     return out;

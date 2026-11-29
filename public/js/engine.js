@@ -64,6 +64,10 @@ export const CFG = {
   FROST_MAX: 8, FROST_MIN: 6,  // 서리 글씨: 최대 글자 수 · 녹기까지(게임 분)
   CARVE_MAX: 20, CARVE_DUR: 2, // 벽 새김: 최대 글자 수 · 걸리는 시간
   // 렌 · 아케치 특기
+  // 검문대 비상등: 켜면 밖에서 돌아오는 길이 보이고, 근처 좀비도 그쪽으로 끌린다
+  DARK_RETURN: 1.6, DARK_COLD: 6,  // 밤에 손전등·비상등 없이 상점가·급수소에서 검문대로 돌아오면 1.6배 걸리고 더 언다
+  BEACON_PULL_MS: 15000,           // 밤에 켜져 있으면 처마·상점가·급수소의 좀비가 이 간격마다 확률로 검문대로 끌려온다
+  BEACON_PULL: 0.5,
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '끝내 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -199,6 +203,8 @@ export const PERCEIVE = {
   fight:        P({ self: 'self', same: 'see', glass: 'see', door: 'hear', near: 'hear' }),
   zWake:        P({ same: 'see', glass: 'see', near: 'hear' }),
   zFollow:      P({ same: 'see', glass: 'see', near: 'hear' }),
+  zLured:       P({ same: 'see', near: 'hear' }),
+  beacon:       P({ self: 'self', same: 'see', door: 'see' }),
   fightLose:    P({ self: 'self', same: 'see', glass: 'see', door: 'hear', near: 'hear', radio: 'radio' }),
   dodgeFail:    P({ self: 'self', same: 'see', glass: 'see' }),
   pushFail:     P({ self: 'self', same: 'see' }),
@@ -318,7 +324,7 @@ export function createGame(seed, now, opts = {}) {
     phase: opts.phase || 'prologue', paused: false, pauseReason: null,
     biteMode: 'random', dev: !!opts.dev,
     players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0, pharmacy: 0 },
-    roofDoor: { locked: true }, checkpointOpen: true, regOpen: false, bcast: false,
+    roofDoor: { locked: true }, beacon: { on: false, by: null, since: 0 }, checkpointOpen: true, regOpen: false, bcast: false,
     routes: { main: 'calm', alley: 'calm' }, morning: null, busHere: false, end: null,
     diary: [], lastDiaryT: 0, endDiary: { ren: null, akechi: null }, archive: opts.archive || [], feats: [],
     base: { boards: false, charger: false, purifier: false, beds: false, wallmap: false }, offer: null, stranger: null, sos: null,
@@ -426,7 +432,9 @@ export function radioLink(s) {
   const holder = ROLES.find((r) => bagOf(s, r).some((i) => i.kind === 'radio' && (!i.data || i.data.charge == null || i.data.charge > 0)));
   if (!holder) return null;
   const o = other(holder);
-  if (s.players[o].zone === 'dorm' && s.players[holder].zone !== 'dorm') return { holder, base: o };
+  // 받는 쪽은 숙직실 수신기 곁이거나 옥상(트인 곳이라 잘 잡힌다)
+  const bz = s.players[o].zone, hz = s.players[holder].zone;
+  if ((bz === 'dorm' || bz === 'roof') && hz !== 'dorm' && hz !== 'roof') return { holder, base: o };
   return null;
 }
 
@@ -465,8 +473,8 @@ function emit(s, type, who, zone, a = {}) {
 // ── 옥상 관측: 옥상에 있는 쪽만 바깥 구역의 움직임을 내려다본다 ─────────────
 const OVERLOOK_ZONES = ['eaves', 'checkpoint', 'market', 'pump'];
 const LIT = new Set(['checkpoint', 'pump']); // 밤에도 가로등 아래는 보인다
-const OVERLOOK_TYPES = new Set(['zAppear', 'zFollow', 'zWake', 'crowd']);
-const canSee = (s, z) => isDay(s.t) || LIT.has(z);
+const OVERLOOK_TYPES = new Set(['zAppear', 'zFollow', 'zWake', 'crowd', 'zLured']);
+const canSee = (s, z) => isDay(s.t) || LIT.has(z) || (z === 'market' && !!(s.beacon && s.beacon.on));
 function watchers(s) { return ROLES.filter((r) => { const p = s.players[r]; return p.zone === 'roof' && !p.asleep && !p.dead && !p.boarded; }); }
 function overlookLog(s, type, zone, a, got) {
   if (!OVERLOOK_TYPES.has(type) || !OVERLOOK_ZONES.includes(zone) || !canSee(s, zone)) return;
@@ -1092,6 +1100,14 @@ function stepZombie(s, z) {
     if (s.noise[z.zone] >= CFG.SLEEPER_WAKE) { z.st = 'approach'; z.until = s.t + rt(s, CFG.TRACK_APPROACH_MS); emit(s, 'zWake', null, z.zone, { zo: z.zo, of: z.of, ty: z.ty }); }
     return;
   }
+  // 비상등: 밤에 켜져 있으면 검문대 옆 구역(처마·상점가·급수소)의 것이 불빛 쪽으로 옮겨 온다
+  if (s.beacon && s.beacon.on && !isDay(s.t) && !here.length && z.zone !== 'checkpoint' && ZONES.checkpoint.exits.includes(z.zone) && z.zone !== 'dorm' && !zombieIn(s, 'checkpoint')) {
+    if (!z.lureAt) z.lureAt = s.t + rt(s, CFG.BEACON_PULL_MS);
+    if (s.t >= z.lureAt) {
+      z.lureAt = s.t + rt(s, CFG.BEACON_PULL_MS);
+      if (rng(s) < CFG.BEACON_PULL) { const from = z.zone; z.zone = 'checkpoint'; z.st = 'idle'; emit(s, 'zLured', null, 'checkpoint', { zo: z.zo, of: z.of, ty: z.ty, from }); return; }
+    }
+  }
   // 귀 밝은 것: 아무도 없으면 옆 구역의 사람·소리를 따라간다(숙직실 안으로는 못 들어간다)
   if (z.ty === 'tracker' && !here.length) {
     if (!z.moveAt) z.moveAt = s.t + rt(s, CFG.TRACK_MS);
@@ -1221,7 +1237,14 @@ function complete(s, r, t) {
       const carried = p.supporting && s.players[p.supporting].zone === p.zone ? p.supporting : null;
       const ledBody = (() => { const zb = bodyOf(s, o.role); return zb && zb.tiedTo === r && zb.zone === p.zone ? zb : null; })();
       const helper = p.carryHelp && s.players[p.carryHelp].zone === p.zone ? p.carryHelp : null;
+      const fromZ = p.zone;
       p.zone = to;
+      if (to === 'checkpoint' && t.data.darkRet) log(s, r, 'self', 'darkReturn.self', {});
+      if (to === 'checkpoint' && ZONES[fromZ].outside && fromZ !== 'eaves' && !isDay(s.t) && s.beacon && s.beacon.on) {
+        log(s, r, 'see', 'beaconSeen.self', {});
+        const mins = Math.round(s.t - s.beacon.since);
+        if (s.beacon.by && s.beacon.by !== r && mins >= 1) { s.flags = s.flags || {}; const L = (s.flags.beaconWaits = s.flags.beaconWaits || []); if (L.length < 3) L.push({ who: r, by: s.beacon.by, mins, day: dayOf(s.t) }); }
+      }
       if (helper) { s.players[helper].zone = to; log(s, helper, 'self', 'carryMove.self', { zone: to, who: r }); if (to === 'dorm') feat(s, 'carryHome', { who: r, to: helper }); }
       if (to === 'dorm') {
         for (const q of [r, helper].filter(Boolean)) {
@@ -1638,11 +1661,14 @@ export function applyCommand(s, r, cmd, now) {
       const dest = far ? (to === 'checkpoint' ? p.zone : to) : null;
       const base = far ? CFG.ROUTE_DUR[dest][route] : retreat ? CFG.DUR.retreat : CFG.DUR.move;
       const heavy = isHeavy(s, r) && !(p.carryHelp && s.players[p.carryHelp].zone === p.zone);
-      const dur = base * (p.supporting ? 1.5 : 1) * (heavy ? CFG.HEAVY_MULT : 1);
+      // 밤에 검문대로 돌아오는 어두운 길: 손전등도 비상등도 없으면 더듬어 찾는다
+      const darkRet = far && to === 'checkpoint' && !retreat && !isDay(s.t) && !hasKind(s, r, 'light') && !(s.beacon && s.beacon.on);
+      const dur = base * (p.supporting ? 1.5 : 1) * (heavy ? CFG.HEAVY_MULT : 1) * (darkRet ? CFG.DARK_RETURN : 1);
+      if (darkRet) p.cold = Math.min(100, (p.cold || 0) + CFG.DARK_COLD);
       spend(p, (retreat ? CFG.COST.retreat : CFG.COST.move * (far ? 2 : 1)) * (heavy ? 1.5 : 1));
       if (far && route === 'alley') { spend(p, CFG.COST.move); p.cold = Math.min(100, (p.cold || 0) + 8); }
       if (far && to !== 'checkpoint' && !p.outing) p.outing = { t: s.t, dest: to };
-      startTask(s, r, retreat ? 'retreat' : 'move', dur, { to, route }, { interruptible: !retreat });
+      startTask(s, r, retreat ? 'retreat' : 'move', dur, { to, route, darkRet }, { interruptible: !retreat });
       p.stance = null; p.autoGuard = false;
       emit(s, 'leave', r, p.zone, { zone: to, retreat });
       return OK;
@@ -1981,6 +2007,17 @@ export function applyCommand(s, r, cmd, now) {
       if (!p.bite) return ERR('noWound');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type]);
       return OK;
+    // 검문대 차양 밑 비상등 — 옥상·숙직실에서 켜고 끈다
+    case 'beacon': {
+      if (p.zone !== 'roof' && p.zone !== 'dorm') return ERR('notHere');
+      const b = s.beacon; const on = cmd.on == null ? !b.on : !!cmd.on;
+      if (on === b.on) return OK;
+      b.on = on; b.by = r; b.since = s.t;
+      emit(s, 'beacon', r, p.zone, { on });
+      for (const q of ROLES) { const pq = s.players[q]; if (q !== r && !pq.dead && !pq.asleep && ['checkpoint', 'eaves', 'market', 'pump'].includes(pq.zone)) log(s, q, 'see', on ? 'beaconFar.on' : 'beaconFar.off', {}); }
+      s.flags = s.flags || {}; s.flags.beaconUsed = true;
+      return OK;
+    }
     case 'knock': {
       const zz = ZONES[p.zone];
       if (!zz.glass && p.zone !== 'roof' && p.zone !== 'dorm') return ERR('nothingToKnock');
@@ -2275,6 +2312,7 @@ export function featTotals(s) {
 // JSON으로 저장했다 불러오면 끝이 없는 일(쉬기·망보기·줄다리기)의 길이가 null이 된다 — 되살린다
 export function revive(s) {
   if (!s || !s.players) return s;
+  if (!s.beacon) s.beacon = { on: false, by: null, since: 0 };
   for (const r of ROLES) { const t = s.players[r] && s.players[r].task; if (t && (t.dur == null || t.dur === 'Infinity')) t.dur = Infinity; }
   return s;
 }
@@ -2842,6 +2880,7 @@ export function viewFor(s, r, sinceLog = 0) {
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
+      beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
       penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
   };
   const tug = s.tug && s.tug[r] ? { item: s.items[s.tug.item] ? s.items[s.tug.item].kind : '', mine: s.tug[r], theirs: s.tug[other(r)] } : null;
