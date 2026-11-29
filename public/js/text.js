@@ -475,6 +475,7 @@ export function endingKey(c, me) {
 export function storyLines(f) {
   const out = [];
   const N = (r) => NAMES[r] || r;
+  for (const w of f.beaconWaits || []) out.push(`${w.day}일 밤, ${j(N(w.who), '이')} 검문대로 돌아왔을 때 비상등은 ${w.mins}분째 켜져 있었다. ${j(N(w.by), '이')} 켠 불이었다.`);
   if (f.knockPact) {
     out.push(`${f.knockPact.day}일, ${j(N(f.knockPact.writer), '이')} 창 서리에 썼다 — 「${f.knockPact.text}」. 유리 너머에서 ${j(N(f.knockPact.knocker), '이')} 두 번 두드렸다.`);
     if (f.pactEcho) out.push(`그 뒤로도 두 번 두드리는 소리가 ${f.pactEcho}번 났다.`);
@@ -778,6 +779,7 @@ export const LOG = {
   // a.zone은 이미 구역 이름으로 바뀌어 들어온다(a.from은 아이디 그대로)
   'overlook.zAppear': (a) => `옥상에서 보인다 — ${a.zone}에 무언가 나타났다.`,
   'overlook.zFollow': (a) => `옥상에서 보인다 — ${a.from && ZONE_TEXT[a.from] ? ZONE_TEXT[a.from].short + '에서 ' : ''}${j(a.zone, '으로')} 무언가 옮겨 간다.`,
+  'overlook.zLured': (a) => `옥상에서 보인다 — ${a.from && ZONE_TEXT[a.from] ? ZONE_TEXT[a.from].short + '에서 ' : ''}무언가 비상등 불빛 쪽으로 걸어간다.`,
   'overlook.zWake': (a) => `옥상에서 보인다 — ${a.zone}에 웅크려 있던 것이 일어선다.`,
   'overlook.crowd': (a) => `옥상에서 보인다 — ${a.zone} 쪽 길에 무리가 몰렸다.`,
   'ration.self': (a) => {
@@ -865,6 +867,15 @@ export const LOG = {
   'unlockDone.door': '걸쇠가 풀리는 소리.',
 
   // 두드리기
+  'beacon.self': (a) => a.on ? '검문대 비상등 스위치를 올린다. 아래쪽 차양 밑이 희게 밝아진다.' : '비상등 스위치를 내린다. 검문대 쪽이 다시 어두워진다.',
+  'beacon.same': (a) => `${j(a.who, '이')} 비상등 스위치를 ${a.on ? '올린다' : '내린다'}.`,
+  'beacon.door': (a) => a.on ? '문 너머에서 스위치 올리는 소리.' : '문 너머에서 스위치 내리는 소리.',
+  'beaconFar.on': '검문대 차양 밑에 비상등이 들어온다.',
+  'beaconFar.off': '검문대 쪽 비상등이 꺼진다.',
+  'beaconSeen.self': '검문대 차양 밑에 비상등이 켜져 있다.',
+  'darkReturn.self': '불빛 하나 없는 길이었다. 검문대 입구를 한참 더듬어 찾았다.',
+  'zLured.same': (a) => `${zlabel(a)}가 불빛 쪽으로 걸어 들어온다.`,
+  'zLured.near': '옆 구역에서 발소리가 불빛 쪽으로 옮겨 간다.',
   'knock2.self': '두 번 두드렸다.',
   'knock2.same': '{who:이} 두 번 두드린다.',
   'knock2.glass': '창을 두 번 두드리는 소리. 똑, 똑.',

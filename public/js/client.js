@@ -94,6 +94,8 @@ const TIPS = [
   { id: 'noise', when: (v) => v.zone.noiseMax && v.zone.noise / v.zone.noiseMax >= 0.4, text: '소음 막대가 가득 차면 무리가 몰려온다. 이어 뒤질지는 막대를 보고 정하자.' },
   { id: 'door', when: (v) => v.zone.door && v.zone.door.scratching, text: '옥상 문 막대가 닳는다. [몸으로 버티기]로 막거나 판자로 덧댈 수 있다.' },
   { id: 'night', when: (v) => { const h = clockMin(v.t) / 60; return (h >= 18 || h < 6) && ZONES_OUT[v.zone.id]; }, text: '밤이다. 바깥에선 작은 소리에도 몰려온다. 숙직실로 돌아가 문을 잠그자.' },
+  { id: 'beacon', when: (v) => v.zone.id === 'roof' && !v.isDay, text: '계단실 벽 스위치로 검문대 비상등을 켤 수 있다. 돌아오는 길이 보이지만, 근처 좀비도 불빛 쪽으로 간다.' },
+  { id: 'darkway', when: (v) => !v.isDay && (v.zone.id === 'market' || v.zone.id === 'pump'), text: '밤엔 손전등도 비상등도 없으면 검문대 입구를 더듬어 찾느라 오래 걸린다. 무전으로 불을 부탁할 수 있다.' },
   { id: 'cold', when: (v) => v.me.cold >= 55, text: '몸이 얼어 간다. 안으로 들어가거나 담요를 챙기자.' },
   { id: 'heavy', when: (v) => v.me.status && v.me.status.includes('heavy'), text: '물통이 무겁다. 상대가 [함께 들기] 하면 빨라진다.' },
   { id: 'golden', when: (v) => v.me.amp && v.me.amp.ok, text: '팔·다리를 물렸다면 20분 안에 잘라 내면 감염이 멈춘다. 쇠톱은 숙직실 구호함에.' },
@@ -1089,7 +1091,7 @@ const ui = {
     if (v.phase !== 'play' || v.me.dead) { el.hidden = true; return; }
     const m = v.me;
     const left = Math.max(0, v.busAt - v.t), hh = Math.floor(left / 60), mm = Math.round(left % 60);
-    const bus = v.busHere ? '와 있다' : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
+    const bus = v.busHere ? '와 있다' : hh >= 3 ? `${hh}시간` : hh ? `${hh}시간 ${String(mm).padStart(2, '0')}분` : `${mm}분`;
     const st = m.lastStock;
     const stock = st ? `물${st.water} 식${st.food}<small>${clock(st.t)}</small>` : '<small>못 봄</small>';
     const d = v.zone.door ? { ...v.zone.door, t: v.t, live: true } : m.lastDoor;
@@ -1101,7 +1103,9 @@ const ui = {
     const cell = (k, val, cls = '') => `<span class="sv${cls}"><i>${k}</i><b>${val}</b></span>`;
     let skip = '';
     if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}까지 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
-    const html = `<div class="svr">${cell(`D${v.day} · 버스`, bus, left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
+    const seesBeacon = ['dorm', 'roof', 'checkpoint', 'eaves', 'market', 'pump'].includes(m.zone);
+    const bOn = seesBeacon && m.beacon && m.beacon.on;
+    const html = `<div class="svr">${cell(`D${v.day} · 버스`, bus, left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
     el.hidden = false;
     if (el.innerHTML !== html) el.innerHTML = html;
   },
@@ -1214,6 +1218,7 @@ const ui = {
       if (!m.sleeveDown) row({ type: 'sleeve' }, '소매 내리기', '피 묻은 소매를 덮는다');
     }
     if (z === 'eaves' || z === 'dorm') { row({ type: 'knock' }, '창 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
+    if (z === 'roof' || z === 'dorm') { const on = !!(v.me.beacon && v.me.beacon.on); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
     if (z === 'roof' || z === 'dorm') { row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
     if (v.zone.zombie && v.zone.zombie.of === v.partner.role) {
       const zb = v.zone.zombie, pn = NAMES[v.partner.role];
