@@ -11,10 +11,13 @@ const bold = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 const LOCAL_ONLY = !!window.__LOCAL_ONLY__;
 const DIRS = {
   eaves: { roof: 'N', checkpoint: 'S', _glass: 'E' },
-  checkpoint: { eaves: 'W', dorm: 'E', market: 'S', pump: 'S' },
-  market: { checkpoint: 'N', pharmacy: 'E' },
+  checkpoint: { eaves: 'W', dorm: 'E', market: 'S', pump: 'S', worksite: 'E' },
+  market: { checkpoint: 'N', pharmacy: 'E', residential: 'S' },
   pharmacy: { market: 'W' },
-  pump: { checkpoint: 'N' },
+  residential: { market: 'N' },
+  pump: { checkpoint: 'N', school: 'E' },
+  school: { pump: 'W' },
+  worksite: { checkpoint: 'W' },
   dorm: { roof: 'N', checkpoint: 'S', _glass: 'W' },
   roof: { eaves: 'W', dorm: 'E' },
 };
@@ -381,7 +384,7 @@ function hintOf(v) {
   if (floor) push({ l: `${iname(floor.kind)} 줍기`, cmd: { type: 'pick', item: floor.id } });
   if (v.t >= 470) {
     const cm = clockMin(v.t), out = z !== 'dorm';
-    const home = () => { if (z === 'pharmacy') push(go('market')); else if (z === 'market') push({ l: '검문대로 돌아가기', sheet: 'route' }); else if (z === 'checkpoint') { push(go('dorm') || go('eaves')); } else if (z === 'eaves') { push(go('roof')); push(go('checkpoint')); } else if (z === 'roof') push(go('dorm')); };
+    const home = () => { if (z === 'pharmacy' || z === 'residential') push(go('market')); else if (z === 'school') push(go('pump')); else if (z === 'worksite') push(go('checkpoint')); else if (z === 'market') push({ l: '검문대로 돌아가기', sheet: 'route' }); else if (z === 'checkpoint') { push(go('dorm') || go('eaves')); } else if (z === 'eaves') { push(go('roof')); push(go('checkpoint')); } else if (z === 'roof') push(go('dorm')); };
     if (v.busHere && z === 'checkpoint') { if (has(v, 'pass')) push({ l: '차에 타기', cmd: { type: 'board' }, risk: true }); return { text: has(v, 'pass') ? '이송 차량이 와 있다. 05:15에 떠난다. 타면 여기서 끝이고, 재검사에서 상처가 보이면 탈 수 없다.' : '이송 차량이 와 있다. 이송증이 없으면 탈 수 없다.', btns }; }
     if (v.t < v.busAt && v.busAt - v.t < 60 && has(v, 'pass')) { if (z !== 'checkpoint') { push(go('checkpoint')); push(go('eaves')); push(go('roof')); } return { text: '05:00에 검문대 앞으로 이송 차량이 온다. 탈지, 보낼지.', btns }; }
     if (out && !v.isDay) { home(); return { text: '밤이다. 바깥에서는 조금만 소리가 나도 몰려온다. 숙직실로 돌아가자.', btns }; }
@@ -628,8 +631,8 @@ const ui = {
     return `<div class="cards">${me}${pt}</div>`;
   },
   renderMap(v) {
-    const pos = { roof: '1 / 4', eaves: '1 / 2', dorm: '3 / 4', checkpoint: '1 / 4', market: '1 / 2', pharmacy: '2 / 3', pump: '3 / 4' };
-    const rowOf = { roof: 1, eaves: 2, dorm: 2, checkpoint: 3, market: 4, pharmacy: 4, pump: 4 };
+    const pos = { roof: '1 / 4', eaves: '1 / 2', dorm: '3 / 4', checkpoint: '1 / 3', worksite: '3 / 4', market: '1 / 2', pharmacy: '2 / 3', pump: '3 / 4', residential: '1 / 2', school: '3 / 4' };
+    const rowOf = { roof: 1, eaves: 2, dorm: 2, checkpoint: 3, worksite: 3, market: 4, pharmacy: 4, pump: 4, residential: 5, school: 5 };
     const cells = Object.keys(pos).map((z) => `<i class="mc${v.me.zone === z ? ' here' : ''}${v.partner.zone === z ? ' pt' : ''}" style="grid-column:${pos[z]};grid-row:${rowOf[z]}"></i>`).join('');
     this.set('mini', cells);
   },
@@ -840,7 +843,7 @@ const ui = {
       out.push(card(esc(NAMES[P2.role]), `보이지 않는다 · 마지막 ${esc(zname(P2.lastSeen.zone))} ${clock(P2.lastSeen.t)}`, v.radio ? '<p class="dim">무전은 닿는다.</p>' : '', bs, ' far', this.avatar(P2.role)));
     }
     if (v.rec && P2.rel === 'same') out.push(recCard());
-    if (zid === 'dorm' && v.under && v.under.knows && v.under.open) out.push(card('보일러실 계단', '', '', [btn('지하로', 'data-sheet="route"')], ' thing'));
+    if (zid === 'dorm' && v.under && v.under.knows && v.under.open) out.push(card('보일러실 계단 · 지하 통로', '상점가 · 급수소로 바로 이어진다', '', [btn('지하로', 'data-sheet="route"')], ' thing'));
     // 이 구역의 물건
     const T = (title, sub, bs) => out.push(card(esc(title), sub ? esc(sub) : '', '', bs, ' thing'));
     if (v.zone.frost) T('창의 서리 글씨', `「${v.zone.frost.text}」 · ${v.zone.frost.mine ? '내가 쓴 것' : '유리 너머에서 쓴 것'} · ${Math.ceil(v.zone.frost.left)}분 뒤 녹는다`, []);
@@ -1277,7 +1280,7 @@ const ui = {
     const parts = [];
     if (zid === 'checkpoint') for (const d of ['market', 'pump']) parts.push(`<div class="sh">${esc(zname(d))}으로</div><div class="list">${row(d, 'main', D[d].main, D[d].main)}${row(d, 'alley', D[d].alley, D[d].main)}</div>`);
     if (zid === 'market' || zid === 'pump') parts.push(`<div class="sh">돌아가기</div><div class="list">${row('checkpoint', 'main', D[zid].main)}${row('checkpoint', 'alley', D[zid].alley)}${canUnder ? row('dorm', 'under', UD[zid]) : ''}</div>`);
-    if (zid === 'dorm' && canUnder) for (const d of ['market', 'pump']) parts.push(`<div class="sh">보일러실 계단 → ${esc(zname(d))}</div><div class="list">${row(d, 'under', UD[d], UD[d])}</div>`);
+    if (zid === 'dorm' && canUnder) for (const d of ['market', 'pump']) parts.push(`<div class="sh">보일러실 계단 → 지하 통로 → ${esc(zname(d))}</div><div class="list">${row(d, 'under', UD[d], UD[d])}</div>`);
     return `<p class="dim" style="margin:0 0 8px">${v.isDay ? '' : '밤길은 위험하다.'}${slow > 1 ? ' 물통이 무거워 느리다.' : ''}</p>${parts.join('')}`;
   },
   sheet_status(v) { return this.statusHtml(v); },
@@ -1447,12 +1450,12 @@ const ui = {
     const sc = me.scouted;
     const rs = (k) => (rv(sc, k) ? `${rv(sc, k) === 'crowd' ? '무리' : '조용'} ${clock(rvt(sc, k))}` : '모름');
     const tags = ['water', 'supply', 'crowd', 'danger', 'wait'];
-    const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pharmacy', 'pump'];
+    const zOpts = ['eaves', 'checkpoint', 'roof', 'dorm', 'market', 'pharmacy', 'pump', 'residential', 'school', 'worksite'];
     const markZone = this.markZone || me.zone;
     const info = [[NAMES[p.role], where], ['큰길', rs('main')], ['뒷골목', rs('alley')], ['옥상 문', v.zone.door ? (v.zone.door.locked ? '잠김' : '열림') : '여기선 모름'], ['검문', v.checkpointOpen ? '열림' : '닫힘']];
     // 조사 수첩: 구역마다 이어 뒤지면 나오는 것 — 흔함 · 드묾 · ★귀함
-    const NOTE_EXTRA = { pump: '펌프에서 물통 채우기', pharmacy: '조제대: 억제제 · 진단 키트 · 진통제 · 붕대', dorm: '구호함 · 거점 정비 · 전기포트', checkpoint: '검사 · 이송 서명' };
-    const nb = ['market', 'pharmacy', 'pump', 'checkpoint', 'eaves', 'roof'].map((z) => {
+    const NOTE_EXTRA = { residential: '집 안은 좁다 — 좀비와 마주치기 쉽다', school: '급식실 · 보건실 · 체육관', worksite: '판자 · 끈 · 공구 · 조명탄', pump: '펌프에서 물통 채우기', pharmacy: '조제대: 억제제 · 진단 키트 · 진통제 · 붕대', dorm: '구호함 · 거점 정비 · 전기포트', checkpoint: '검사 · 이송 서명' };
+    const nb = ['market', 'pharmacy', 'residential', 'pump', 'school', 'checkpoint', 'worksite', 'eaves', 'roof'].map((z) => {
       const T = DEEP_LOOT[z]; if (!T) return '';
       const nm = (arr) => [...new Set(arr || [])].map((k) => iname(k)).join(' · ');
       const open = this.nbZone === z;
@@ -1464,9 +1467,10 @@ const ui = {
         <div class="mlink" aria-hidden="true"><i></i><i></i></div>
         <div class="mrow two">${cell('eaves')}<span class="mglass" aria-hidden="true">창</span>${cell('dorm')}</div>
         <div class="mlink" aria-hidden="true"><i></i><i></i></div>
-        <div class="mrow">${cell('checkpoint')}</div>
+        <div class="mrow two">${cell('checkpoint')}<span class="mglass" aria-hidden="true">—</span>${cell('worksite')}</div>
         <div class="mlink far" aria-hidden="true"><i></i><i></i></div>
-        <div class="mrow two">${cell('market')}<span class="mglass" aria-hidden="true">—</span>${cell('pharmacy')}${cell('pump')}</div>
+        <div class="mrow two">${cell('market')}<span class="mglass" aria-hidden="true">—</span>${cell('pharmacy')}${cell('pump')}<span class="mglass" aria-hidden="true">—</span>${cell('school')}</div>
+        <div class="mrow two">${cell('residential')}<span class="mglass" aria-hidden="true" style="visibility:hidden">—</span><span class="mz mz-empty"></span><span class="mz mz-empty"></span></div>
       </div>
       <dl class="minfo">${info.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
       ${p.rel === 'same' && p.zone ? '<button class="btn sm" data-cmd="shareMap" style="width:100%">지도 함께 펴기</button>' : ''}

@@ -89,6 +89,18 @@ export const ZONE_TEXT = {
     short: '약국', name: '모퉁이 약국', en: 'PHARMACY',
     look: '셔터 틈으로 기어 들어온 약국. 진열장은 털렸지만 안쪽 **조제대**는 멀쩡하다. 바닥에 알약이 흩어져 있다.',
   },
+  residential: {
+    short: '주택가', name: '주택가', en: 'RESIDENTIAL BLOCK',
+    look: '현관문이 열린 채 얼어붙은 연립주택. 부엌 찬장과 옷장이 남아 있다. 이웃집 개 사슬만 덩그러니. 집 안은 **어둡고 좁다**.',
+  },
+  school: {
+    short: '중학교', name: '중학교', en: 'MIDDLE SCHOOL',
+    look: '임시 대피소였던 체육관과 보건실, 급식실. 먼저 떠난 사람들이 남긴 것이 아직 있다. 복도가 길어 **소리가 울린다**.',
+  },
+  worksite: {
+    short: '공사장', name: '공사장', en: 'CONSTRUCTION SITE',
+    look: '멈춘 크레인과 비닐을 덮은 자재 더미. 판자와 끈, 공구가 굴러다닌다. 철골 사이로 **바람 소리**.',
+  },
   pump: {
     short: '급수소', name: '급수소', en: 'WATER PUMP',
     look: '공원 구석의 비상 급수 펌프. 손잡이를 올릴 때마다 **삐걱** 소리가 난다. 물은 끝없이 나오지만 시간이 든다.',
@@ -121,6 +133,7 @@ export const ITEM_TEXT = {
   reagent: { name: '시약', desc: '조제대에서 약을 만드는 재료.' },
   syringe: { name: '주사기', desc: '조제대에서 억제제·진단 키트를 만들 때 쓴다.' },
   alcohol: { name: '소독용 알코올', desc: '조제대에서 진통제·붕대를 만들 때 쓴다.' },
+  flare: { name: '조명탄', desc: '옆 구역으로 던진다. 여기 있던 좀비가 불빛을 따라가고, 이 자리 소리는 가라앉는다.' },
   hotpack: { name: '핫팩', desc: '흔들어 품에 넣는다. 추위 -35. 가방 반 칸.' },
   choco: { name: '초콜릿', desc: '먹으면 기력 +12. 가방 반 칸. 아침 배급에는 못 쓴다.' },
   can: { name: '통조림', desc: '열면 식량 두 몫이 된다.' },
@@ -774,6 +787,10 @@ export const LOG = {
     const made = (a.made || []).includes('water') ? ' 정수 통에 물이 한 몫 고였다.' : '';
     return `${a.day}일째 아침 06:00. ${bits.join(', ')}.${st}${made}`;
   },
+  'flare.self': (a) => a.zone ? `조명탄을 당겨 ${j(a.zone, '으로')} 던진다. 붉은 불빛이 눈 위를 구른다.${a.lured ? ' 그것이 고개를 돌려 불빛 쪽으로 간다.' : ''}` : '조명탄을 당긴다. 던질 데가 없다.',
+  'flare.same': (a) => `${j(a.who, '이')} 조명탄을 던진다.${a.lured ? ' 그것이 불빛을 따라간다.' : ''}`,
+  'flare.glass': '창 너머로 붉은 불빛이 튄다.',
+  'flare.near': '옆에서 붉은 불빛이 하늘로 번진다.',
   'warm.self': '핫팩을 흔들어 품에 넣는다. 가슴께부터 따뜻해진다.',
   'warm.same': '{who:이} 핫팩을 흔들어 품에 넣는다.',
   'snack.self': '초콜릿을 한 조각 문다. 단맛에 정신이 든다.',
