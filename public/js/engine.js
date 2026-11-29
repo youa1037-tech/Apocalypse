@@ -935,11 +935,17 @@ function fire(s, ev) {
       const gift = sillItems(s).find((i) => ['water', 'food', 'jug', 'bandage', 'blanket'].includes(i.kind));
       for (const r of ROLES) if (s.players[r].zone === 'dorm' || s.players[r].zone === 'eaves') {
         log(s, r, 'hear', gift ? 'nStrangerThanks' : 'nStrangerGone', { item: gift ? gift.kind : null });
-        // 그 남자라면: 물을 받으면 다 털어놓고, 못 받으면 한 마디만 남긴다
-        if (st.man) { if (gift) { log(s, r, 'hear', 'nManTell1', {}); log(s, r, 'hear', 'nManTell2', {}); s.flags['knowRecheck_' + r] = true; } else log(s, r, 'hear', 'nManPart', {}); }
+        // 관리인: 물을 받으면 명단의 다른 쓰임과 열쇠 · 지하 계단을 털어놓고, 못 받으면 한 마디만 남긴다
+        if (st.man) { if (gift) { log(s, r, 'hear', 'nManTell1', {}); log(s, r, 'hear', 'nManTell2', {}); s.players[r].knowsUnder = true; } else log(s, r, 'hear', 'nManPart', {}); }
       }
       if (st.man) s.flags.manTold = gift ? 'full' : 'part';
       if (gift) { delete s.items[gift.id]; feat(s, 'stranger', { item: gift.kind }); }
+      break;
+    }
+    case 'manTurn': {
+      // 계단참에 들인 관리인이 새벽에 전환된다 — 옥상 쪽에서 철문을 긁기 시작한다
+      spawnZombie(s, 'roof', { force: true, ty: 'walker' });
+      for (const r of ROLES) { const p = s.players[r]; if (p.dead || p.boarded) continue; if (p.zone === 'dorm' || p.zone === 'roof') { if (p.asleep) wake(s, r); log(s, r, 'hear', 'nManTurn', {}); } }
       break;
     }
     case 'sosReply': {
@@ -2188,6 +2194,17 @@ export function applyCommand(s, r, cmd, now) {
       if (!s.offer || s.offer.to !== r) return ERR('noOffer');
       resolveOffer(s, !!cmd.yes, cmd.how);
       return OK;
+    case 'letIn': {
+      // 관리인을 옥상 계단참에 들인다: 아는 걸 다 털어놓고 공구 가방을 남긴다. 대신 새벽에 그는 그가 아니게 된다
+      const st = s.stranger;
+      if (!st || !st.man || p.zone !== 'dorm') return ERR('notHere');
+      s.stranger = null; s.flags.manIn = true; s.flags.manTold = 'full';
+      for (const q of ROLES) { const pq = s.players[q]; if (pq.dead || pq.boarded || (pq.zone !== 'dorm' && pq.zone !== 'eaves')) continue; log(s, q, 'hear', 'nManIn', {}); log(s, q, 'hear', 'nManTell1', {}); log(s, q, 'hear', 'nManTell2', {}); pq.knowsUnder = true; }
+      addItem(s, 'tool', { box: true });
+      feat(s, 'manIn', {});
+      s.sched.push({ t: s.t + 150, kind: 'manTurn', data: {}, done: false });
+      return OK;
+    }
     case 'answerSos':
       if (!s.sos || s.t > s.sos.until) return ERR('noSos');
       if (p.zone !== 'dorm' && !hasKind(s, r, 'radio')) return ERR('notHere');
@@ -2800,7 +2817,7 @@ function nightEvent(s) {
   if (!inDorm.length) return;
   const awake = inDorm.filter((r) => !s.players[r].asleep);
   const asleep = inDorm.filter((r) => s.players[r].asleep);
-  const pool = ['scratch', 'sos', 'stranger', 'quiet', 'quiet'];
+  const pool = ['scratch', 'sos', 'quiet', 'quiet'];
   // 밤이 갈수록 거칠어진다: 3일째 밤부터 긁는 소리가 잦아지고, 마지막 밤이 가장 심하다
   const dN = s.mode === 'survival' ? Math.min(dayOf(s.t - 360), 8) : dayOf(s.t - 360);
   for (let i = 2; i < Math.min(dN, CFG.DAYS - 1) + (dN >= CFG.DAYS - 1 ? 2 : 0); i++) pool.push('scratch');
@@ -3251,11 +3268,11 @@ export function viewFor(s, r, sinceLog = 0) {
   v.base = s.base; v.buildNeed = CFG.BUILD;
   v.scene = s.scene ? { id: s.scene.id, data: s.scene.data, choice: s.scene.choice ? { role: s.scene.choice.role, opts: s.scene.choice.opts.map((o2) => o2[0]) } : null } : null;
   { const rec = recFor(s, r); v.rec = rec ? { n: rec.lines.length, plays: rec.plays, from: rec.from, t: rec.last, dorm: rec === s.dormRec } : null; }
-  v.knowRecheck = !!(p.listened || (s.flags && (s.flags.broadcastShared || s.flags['knowRecheck_' + r])) || s.busHere);
+  v.knowRecheck = true; // 물리면 못 탄다는 건 처음부터 공개된 규칙
   v.crowdAsk = p.crowdAsk ? { left: Math.max(0, p.crowdAsk.until - s.t), drop: (bagOf(s, r).filter((i) => !['key', 'pass', 'note', 'result'].includes(i.kind)).sort((a, b) => sizeOf(b) - sizeOf(a))[0] || {}).kind || null } : null;
   v.under = { knows: !!p.knowsUnder, open: s.t >= CFG.BROADCASTS[0], dur: CFG.UNDER_DUR };
   v.offer = s.offer && (s.offer.to === r || s.offer.from === r) ? { kind: s.offer.kind, style: s.offer.style || null, mine: s.offer.from === r } : null;
-  v.stranger = !!(s.stranger && (p.zone === 'dorm' || p.zone === 'eaves'));
+  v.stranger = s.stranger && (p.zone === 'dorm' || p.zone === 'eaves') ? { man: !!s.stranger.man } : null;
   v.sos = !!(s.sos && s.t <= s.sos.until && (p.zone === 'dorm' || hasKind(s, r, 'radio')));
   { const pool = [...bagOf(s, r), ...(p.zone === 'dorm' ? dormStock(s) : [])]; v.have = {}; for (const i of pool) v.have[i.kind] = (v.have[i.kind] || 0) + 1; }
   v.diary = s.diary; v.archive = s.archive; v.featsToday = s.feats.filter((f) => f.t >= s.lastDiaryT); v.totals = featTotals(s);
