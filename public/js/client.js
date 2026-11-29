@@ -1361,7 +1361,7 @@ document.addEventListener('click', (e) => {
   if (b.classList.contains('hs')) {
     const w = $('#scenewrap'); if (w) { w.classList.remove('tapfx'); void w.offsetWidth; w.classList.add('tapfx'); }
     b.classList.remove('pressed'); void b.offsetWidth; b.classList.add('pressed');
-    if (d.hsoff) { toast(d.hs === 'pipe' ? '이미 확인했다.' : '지금은 갈 수 없다.'); return; }
+    if (d.hsoff) { toast(d.hsmsg || (d.hs === 'pipe' ? '이미 확인했다.' : '지금은 갈 수 없다.')); return; }
     if (b.classList.contains('busy')) { toast('하던 일을 먼저 끝내야 한다.'); return; }
     try { localStorage.setItem('saebyeok-hs-seen', '1'); } catch { /* */ }
     document.body.classList.add('hs-seen');
