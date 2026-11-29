@@ -373,7 +373,22 @@ const ui = {
     const spots = hotspotsFor(v);
     const map = (r) => { if (r.pin) { const pw = 52, y0 = Math.max(0, oy + r.y * sc), y1 = Math.min(chh, oy + (r.y + r.h) * sc); return { x: r.pin === 'l' ? 0 : cw - pw, y: Math.round(y0), w: pw, h: Math.round(y1 - y0) }; } const x0 = Math.max(0, ox + r.x * sc), y0 = Math.max(0, oy + r.y * sc), x1 = Math.min(cw, ox + (r.x + r.w) * sc), y1 = Math.min(chh, oy + (r.y + r.h) * sc); return { x: Math.round(x0), y: Math.round(y0), w: Math.max(0, Math.round(x1 - x0)), h: Math.max(0, Math.round(y1 - y0)) }; };
     const hh = hotspotsHtml(spots, map, esc, cw);
-    if (hh !== this.hotsHtml) { const el = $('#hots'); if (el) el.innerHTML = hh; this.hotsHtml = hh; }
+    if (hh !== this.hotsHtml) {
+      const el = $('#hots');
+      if (el) {
+        el.innerHTML = hh;
+        // 이름표끼리 부딪히면 덜 중요한 쪽을 숨긴다(위험 > 지금 할 일 > 이동 > 나머지). 누르면 다시 보인다.
+        const rank = (b) => (b.classList.contains('danger') ? 0 : b.classList.contains('hot') ? 1 : b.dataset.move ? 2 : 3);
+        const placed = [];
+        [...el.querySelectorAll('.hs')].sort((a, b) => rank(a) - rank(b)).forEach((b) => {
+          const l = b.querySelector('.hsl'); if (!l) return;
+          const r = l.getBoundingClientRect();
+          if (placed.some((q) => Math.min(q.right, r.right) - Math.max(q.left, r.left) > 1 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 1)) l.classList.add('hide');
+          else placed.push(r);
+        });
+      }
+      this.hotsHtml = hh;
+    }
   },
   set(id, html) { if (this.prev[id] !== html) { const el = document.getElementById(id); if (el) el.innerHTML = html; this.prev[id] = html; } },
   refresh() {
