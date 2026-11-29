@@ -93,9 +93,9 @@ const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
 const TIPS = [
   { id: 'glass', when: (v) => v.partner.rel === 'glass', text: '창 너머로는 말이 안 닿는다. [손짓]·[창틀], [쪽지] 창의 서리 글씨를 쓰자.' },
   { id: 'noise', when: (v) => v.zone.noiseMax && v.zone.noise / v.zone.noiseMax >= 0.4, text: '소음 막대가 가득 차면 무리가 몰려온다. 이어 뒤질지는 막대를 보고 정하자.' },
-  { id: 'door', when: (v) => v.zone.door && v.zone.door.scratching, text: '옥상 문 막대가 닳는다. [몸으로 버티기]로 막거나 판자로 덧댈 수 있다.' },
+  { id: 'door', when: (v) => v.zone.door && v.zone.door.scratching, text: '옥상 문 막대가 닳는다. 숙직실에서 계단 문을 누르면 몸으로 버틴다. 판자가 있으면 덧댈 수 있다.' },
   { id: 'night', when: (v) => { const h = clockMin(v.t) / 60; return (h >= 18 || h < 6) && ZONES_OUT[v.zone.id]; }, text: '밤이다. 바깥에선 작은 소리에도 몰려온다. 숙직실로 돌아가 문을 잠그자.' },
-  { id: 'beacon', when: (v) => v.zone.id === 'roof' && !v.isDay, text: '계단실 벽 스위치로 검문대 비상등을 켤 수 있다. 돌아오는 길이 보이지만, 근처 좀비도 불빛 쪽으로 간다.' },
+  { id: 'beacon', when: (v) => v.zone.id === 'roof' && !v.isDay, text: '계단실 문 왼쪽 벽 스위치를 누르면 검문대 비상등이 켜진다. 돌아오는 길이 보이지만, 근처 좀비도 불빛 쪽으로 간다.' },
   { id: 'darkway', when: (v) => !v.isDay && (v.zone.id === 'market' || v.zone.id === 'pump'), text: '밤엔 손전등도 비상등도 없으면 검문대 입구를 더듬어 찾느라 오래 걸린다. 무전으로 불을 부탁할 수 있다.' },
   { id: 'cold', when: (v) => v.me.cold >= 55, text: '몸이 얼어 간다. 안으로 들어가거나 담요를 챙기자.' },
   { id: 'heavy', when: (v) => v.me.status && v.me.status.includes('heavy'), text: '물통이 무겁다. 상대가 [함께 들기] 하면 빨라진다.' },
