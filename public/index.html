@@ -1460,6 +1460,8 @@ body:not(.hs-seen) .hs:not(.off) .hsl{opacity:.92}
 .hs.al-r .hsl{left:auto;right:2px;transform:none}
 .hs.lt .hsl{bottom:auto;top:4px}
 .hs.pressed .hsc{animation:hsPop .28s ease-out}
+.hs .hsl.hide{visibility:hidden}
+.hs.pressed .hsl.hide{visibility:visible;z-index:2}
 @keyframes hsPulse{50%{opacity:.25}}
 @keyframes hsPop{0%{transform:scale(1.6);opacity:1}100%{transform:scale(1);opacity:.65}}
 .scenewrap.tapfx::after{content:'';position:absolute;inset:0;pointer-events:none;background:rgba(234,235,236,.18);animation:tapFx .18s ease-out forwards;border-radius:inherit}
@@ -2176,6 +2178,45 @@ body.ingame #pane .cm.zom p{color:#F4F5F6;background:#000;border-color:#000}
 body.ingame #pane .cm.act p{color:#2A2E33;background:#F1F2F3;border-left-color:#15181C}
 body.ingame #pane .cm.radio p{border-left-color:#15181C}
 body.ingame #pane .cm.muted p{background:none;border-color:transparent;color:#6B6F74}
+body.ingame #pane .nr.k-pa{justify-content:center}
+body.ingame #pane .nr.k-pa p{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+/* ── 모바일 점검 수정 ── */
+body.ingame #dlg p{max-height:6.2em;overflow-y:auto;overscroll-behavior:contain}
+body.ingame #goalbar .gbtn{min-height:32px}
+#sheet .minfo dd{color:#15181C}
+#sheet .it .tile span{color:#15181C}
+body.ingame #task .btn{color:#111316;background:#FFFFFF;border:1px solid #15181C}
+body.ingame #task .sec{color:#5A5F66}
+body.ingame #me.warn .pl4 b{color:#FFFFFF}
+#coach .tut-tip b,.tut-tip b{color:#15181C !important}
+#sheet .sd .st{color:#8A8F96}
+.pg.pick .li .dim{color:#6B6F74}
+#prologue .pg.pick .li.sel .dim{color:#5B6068 !important}
+/* 가로로 든 폰: 장면 왼쪽, 일지·입력 오른쪽 2단 */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
+  body.ingame #app{max-width:none;width:100vw;height:100dvh}
+  body.ingame #game{height:100dvh;padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:6px;display:flex;flex-direction:column}
+  body.ingame #tabs{flex:none}
+  body.ingame .hdr4{padding:0 2px 4px}
+  body.ingame .game-main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:10px;flex:1;min-height:0;overflow:hidden}
+  body.ingame .col-stage{display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto}
+  body.ingame .col-feed{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  body.ingame .col-feed #pane{flex:1;min-height:0;overflow-y:auto}
+  body.ingame #locPanel{flex:1 1 auto;display:flex;flex-direction:column;min-height:110px;overflow:hidden}
+  body.ingame #locPanel .scenewrap,body.ingame.scene-small #locPanel .scenewrap{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0;max-height:none}
+  body.ingame #prompt{flex:none}
+  body.ingame #sceneSize{display:none}
+  body.ingame .col-feed .dock{position:static;margin-top:4px}
+  body.ingame #sheet{align-items:center}
+  body.ingame .sheet{max-height:92dvh}
+}
+body.sheet-open:has(#prompt:not([hidden])) #sheetBody{padding-bottom:min(42vh,240px)}
+@media (max-width:380px){
+  #tutChapterBanner{padding-left:14px;padding-right:10px}
+  #tutChapterBanner .tcb-in{white-space:normal;flex-wrap:wrap;row-gap:2px}
+  #tutChapterBanner .tcb-title{font-size:12px;line-height:1.35}
+  .hs .hsl{font-size:9px;padding:2px 4px}
+}
 </style>
 </head>
 <body>

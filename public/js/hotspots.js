@@ -15,17 +15,17 @@ const ZONE_SPOTS = {
       cmd: m.pipe ? null : { type: 'pipe' }, off: !!m.pipe, hot: !m.pipe && m.role === 'ren',
     });
     // 숙직실 창 — 두드리기
-    out.push({ id: 'window', x: 112, y: 33, w: 48, h: 34, label: '창 두드리기', cmd: { type: 'knock' } });
+    out.push({ id: 'window', x: 112, y: 33, w: 48, h: 34, label: '창 두드리기', cmd: { type: 'knock' }, lt: true });
     // 창틀 — 물건 두기·가져오기
     out.push({ id: 'sill', x: 106, y: 66, w: 60, h: 8, label: '창틀', sheet: 'bag', la: 'l' });
     // 눈 바닥 — 주변 뒤지기
     out.push({ id: 'snow', x: 6, y: 97, w: 92, h: 22, label: '주변 뒤지기', cmd: { type: 'search' } });
     // 왼쪽 끝 — 검문대 쪽으로
     const cp = exit('checkpoint');
-    if (cp) out.push({ id: 'go-checkpoint', x: 0, y: 60, w: 16, h: 16, label: '◀ 검문대', move: 'checkpoint', off: !!cp.why, pin: 'l' });
+    if (cp) out.push({ id: 'go-checkpoint', x: 0, y: 44, w: 16, h: 14, label: '◀ 검문대', move: 'checkpoint', off: !!cp.why, pin: 'l' });
     // 오른쪽 끝 — 비상계단(옥상)
     const rf = exit('roof');
-    if (rf) out.push({ id: 'go-roof', x: 184, y: 60, w: 8, h: 16, label: '옥상 ▶', move: 'roof', off: !!rf.why, pin: 'r' });
+    if (rf) out.push({ id: 'go-roof', x: 184, y: 44, w: 8, h: 14, label: '옥상 ▶', move: 'roof', off: !!rf.why, pin: 'r' });
     return out;
   },
 };
@@ -48,7 +48,7 @@ export function hotspotsHtml(spots, map, esc, cw = 9999) {
     const r = map(s);
     // 이름표가 장면 밖으로 잘리지 않게: 가장자리면 안쪽으로 붙이고, 키 큰 곳은 위쪽에 단다
     const al = s.la ? 'al-' + s.la : r.x + r.w > cw - 48 ? 'al-r' : r.x < 48 ? 'al-l' : '';
-    const lt = r.h > 70 ? 'lt' : '';
+    const lt = s.lt || r.h > 70 ? 'lt' : '';
     const attr = s.off ? 'data-hsoff="1"' : s.move ? `data-move="${s.move}"` : s.sheet ? `data-sheet="${s.sheet}"` : s.cmd ? `data-cmd='${esc(JSON.stringify(s.cmd))}'` : 'data-hsoff="1"';
     const cls = ['hs', s.off ? 'off' : '', s.hot ? 'hot' : '', s.danger ? 'danger' : '', s.busy ? 'busy' : '', al, lt].filter(Boolean).join(' ');
     if (r.w < 8 || r.h < 8) return '';
