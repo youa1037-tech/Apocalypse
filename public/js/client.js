@@ -2,7 +2,7 @@ import { createGame, applyCommand, advance, viewFor, ITEM_USE, CFG, archiveOf, r
 import { PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, QUESTIONS, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
 import { draw, icon, background, W, H } from './scene.js';
 import { hotspotsFor, hotspotsHtml } from './hotspots.js';
-import { TutorialHost, STEPS } from './tutorial.js';
+import { TutorialHost, STEPS, CHAPTERS } from './tutorial.js';
 import * as SFX from './sfx.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -83,6 +83,25 @@ function garble(text, seed, pct = 14) {
   return [...String(text)].map((c) => { h = (h ^ (h >>> 13)) * 1274126177 >>> 0; return c !== ' ' && h % 100 < pct ? '·' : c; }).join('');
 }
 const clockMin = (t) => (CFG.START_HOUR * 60 + t) % 1440;
+// ── 상황 팁: 실제 판에서 처음 마주칠 때 한 줄씩(기기마다 한 번) ──
+const TIPS = [
+  { id: 'glass', when: (v) => v.partner.rel === 'glass', text: '창 너머로는 말이 안 닿는다. [손짓]·[창틀], [쪽지] 창의 서리 글씨를 쓰자.' },
+  { id: 'noise', when: (v) => v.zone.noiseMax && v.zone.noise / v.zone.noiseMax >= 0.4, text: '소음 막대가 가득 차면 무리가 몰려온다. 이어 뒤질지는 막대를 보고 정하자.' },
+  { id: 'door', when: (v) => v.zone.door && v.zone.door.scratching, text: '옥상 문 막대가 닳는다. [몸으로 버티기]로 막거나 판자로 덧댈 수 있다.' },
+  { id: 'night', when: (v) => { const h = clockMin(v.t) / 60; return (h >= 18 || h < 6) && ZONES_OUT[v.zone.id]; }, text: '밤이다. 바깥에선 작은 소리에도 몰려온다. 숙직실로 돌아가 문을 잠그자.' },
+  { id: 'cold', when: (v) => v.me.cold >= 55, text: '몸이 얼어 간다. 안으로 들어가거나 담요를 챙기자.' },
+  { id: 'heavy', when: (v) => v.me.status && v.me.status.includes('heavy'), text: '물통이 무겁다. 상대가 [함께 들기] 하면 빨라진다.' },
+  { id: 'golden', when: (v) => v.me.amp && v.me.amp.ok, text: '팔·다리를 물렸다면 20분 안에 잘라 내면 감염이 멈춘다. 쇠톱은 숙직실 구호함에.' },
+  { id: 'torso', when: (v) => v.me.amp && v.me.amp.part === 'torso', text: '어깨는 자를 수 없다. 진단 키트로 확인하고 억제제로 버틴다.' },
+  { id: 'pharmacy', when: (v) => v.zone.id === 'pharmacy', text: '시약·주사기·알코올을 모아 조제대에서 약을 만든다.' },
+  { id: 'overlook', when: (v) => !!v.zone.overlook, text: '옥상에선 아래 구역이 보인다. 관측 칸을 누르면 본 것을 상대에게 알린다.' },
+  { id: 'bus', when: (v) => !!v.busHere, text: '이송 차량은 이송증이 있어야 탄다. 재검사에서 상처가 보이면 못 탄다.' },
+  { id: 'lost', when: (v) => !!(v.me.lost && !v.me.dead), text: '한 사람을 잃어도 판은 이어진다. 남은 쪽은 차를 타거나 보낼 수 있다.' },
+  { id: 'dead', when: (v) => !!v.me.dead, text: '몸을 잃어도 끝이 아니다. 좀비가 된 몸은 갈 곳을, 유령은 신호를 고를 수 있다.' },
+];
+const TIP_KEY = 'saebyeok-tips-seen';
+const tipsSeen = (() => { try { return new Set(JSON.parse(localStorage.getItem(TIP_KEY) || '[]')); } catch { return new Set(); } })();
+const markTip = (id) => { tipsSeen.add(id); try { localStorage.setItem(TIP_KEY, JSON.stringify([...tipsSeen])); } catch {} };
 const dur = (min) => { min = Math.max(0, Math.ceil(min)); return min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min}분`; };
 let MS_NOW = CFG.MS_PER_MIN; // 지금 게임 1분이 실제 몇 ms인가(낮·밤·배속) — refresh에서 맞춘다
 const secs = (min) => Math.max(0, Math.ceil(min * MS_NOW / 1000));
@@ -436,6 +455,7 @@ const ui = {
     this.renderTask(v);
     this.renderNoise(v);
     this.renderOverlook(v);
+    this.renderTips(v);
     this.renderInput(v);
     if (this.sheet) this.renderSheet(v);
     $('#prologue').hidden = v.phase !== 'prologue' && v.phase !== 'morning';
@@ -451,12 +471,11 @@ const ui = {
     const h = this.host, st = h.cur, n = STEPS.length;
     const btns = st.last ? '<div class="row"><button class="btn inv" data-act="home">처음 화면으로</button><button class="btn" data-act="restart">다시 연습</button></div>'
       : st.info ? '<div class="row"><button class="btn inv" data-act="coachNext">다음</button></div>' : '<p class="cdo">▶ 직접 해 보자</p>';
-    this.set('coach', `<div class="ch2"><span class="cstep">${h.step + 1}/${n}</span><b>${esc(st.title || '')}</b></div><p>${esc(st.text)}</p>${btns}`);
-    if (this.coachTarget !== st.target) {
-      document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target'));
-      if (st.target) { const el = $(st.target); if (el) el.classList.add('coach-target'); }
-      this.coachTarget = st.target;
-    }
+    const C = CHAPTERS[st.ch || 0] || CHAPTERS[0];
+    this.set('coach', `<div class="ch2" data-ch="${esc(C.code)}" data-chname="${esc(C.name)}" data-chsub="${esc(C.sub)}" data-sp="${esc(st.sp || 'info')}" data-wait="${st.wait ? 1 : ''}" data-tip="${esc(st.tip || '')}"><span class="cstep">${h.step + 1}/${n}</span><b>${esc(st.title || '')}</b></div><p>${esc(st.text)}</p>${st.tip ? `<p class="ctip">${esc(st.tip)}</p>` : ''}${btns}`);
+    // 장면 이름표는 자주 다시 그려진다 — 매번 표시를 다시 단다
+    if (this.coachTarget !== st.target) { document.querySelectorAll('.coach-target').forEach((el) => el.classList.remove('coach-target')); this.coachTarget = st.target; }
+    if (st.target) { const el = $(st.target); if (el && !el.classList.contains('coach-target')) el.classList.add('coach-target'); }
   },
   renderTabs(v) {
     if (!this.host.local) return;
@@ -972,6 +991,21 @@ const ui = {
     this.set('quick', out.join(''));
   },
   // 옥상 관측판: 옥상에 있는 쪽만 바깥 네 구역을 내려다본다. 줄을 누르면 그 내용을 상대에게 알린다
+  renderTips(v) {
+    const wrap = $('#scenewrap'); if (!wrap) return;
+    let el = $('#tipHud');
+    if (!el) { el = document.createElement('div'); el.id = 'tipHud'; wrap.after(el); }
+    const now = Date.now();
+    if (this.tipCur && (now - this.tipAt > 30000)) this.tipCur = null;
+    if (!this.tipCur && !this.host.tutorial && v.phase === 'play') {
+      const t = TIPS.find((x) => !tipsSeen.has(x.id) && (() => { try { return x.when(v); } catch { return false; } })());
+      if (t) { this.tipCur = t; this.tipAt = now; markTip(t.id); }
+    }
+    if (!this.tipCur) { el.hidden = true; return; }
+    const html = `<b>TIP</b><span>${esc(this.tipCur.text)}</span><button type="button" data-act="tipClose" aria-label="닫기">×</button>`;
+    el.hidden = false;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  },
   renderOverlook(v) {
     const wrap = $('#scenewrap'); if (!wrap) return;
     let el = $('#overlookHud');
@@ -1512,6 +1546,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'sigs') { ui.sigOpen = !ui.sigOpen; ui.prev.quick = null; ui.refresh(); return; }
   if (d.dev) { ui.send({ type: 'dev', ...JSON.parse(d.dev) }); return; }
   if (d.act === 'close') { ui.close(); return; }
+  if (d.act === 'tipClose') { ui.tipCur = null; ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'armLast') { ui.lastArm = Date.now(); ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'hints') { ui.hints = !ui.hints; store.set('saebyeok-hints', ui.hints ? 'on' : 'off'); ui.prev = {}; ui.refresh(); return; }
   if (d.hmove) { const v = ui.view(); const ex = v && v.zone.exits.find((e) => e.to === d.hmove); if (ex && ex.far) { ui.open('route'); return; } ui.send({ type: 'move', to: d.hmove }); return; }

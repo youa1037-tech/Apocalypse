@@ -2309,6 +2309,12 @@ body.danger .hud-scene .alert{top:30px}
 /* 옥상 관측판: 장면 바로 아래 가로 띠 */
 #overlookHud{margin-top:6px;padding:5px 6px 6px;background:#0B0D10;color:#F4F5F6;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);font:600 11px/1.2 ui-monospace,Menlo,Consolas,monospace}
 #overlookHud[hidden]{display:none}
+#tipHud{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 6px 6px 10px;background:#F4F5F6;color:#0B0D10;border-left:3px solid #0B0D10;font:500 12.5px/1.45 inherit}
+#tipHud[hidden]{display:none}
+#tipHud b{font:800 10px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;background:#0B0D10;color:#F4F5F6;padding:3px 5px}
+#tipHud span{flex:1}
+#tipHud button{flex:none;width:32px;height:32px;border:0;background:transparent;font-size:18px;color:#0B0D10;cursor:pointer}
+.ctip{font-size:12px;opacity:.8;margin:4px 0 0}
 #overlookHud .ovh{font-weight:800;letter-spacing:.06em;margin:0 0 4px 4px;opacity:.85}
 #overlookHud .ovr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #overlookHud .ov{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:5px 6px;min-height:44px;background:rgba(244,245,246,.06);border:0;border-top:2px solid rgba(244,245,246,.35);color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -2788,48 +2794,7 @@ body.danger .hud-scene .alert{top:30px}
   const AV_REN = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAACkElEQVR4Xu2YXY6CQBCEceO9xJOJJ0NP5qZIPra27fkBXnywEqKLQ091UdPTs6dhGF7DB+Png7kt+BI8iq+CR/FV8Ci+Ch7FbgXHcTw0t56fpqkZZzfBx+OxENREe8kSo4YqQSaGhJNxUj5OqvRCBFskmwpqcg/CqwE+SRybISbdes3nWrZZdrrHJPM8D8/nc7hcLm/EI5x8pnIpuaaCAgFRy7O+3W5dHhQBJeTKC56wwy2kfrB6jeP4mqZp+fRrnueXoM9aDD3DWMXxsfwW7+k+vWqToAYSiIkcFuxtIj0rUg7FIOmYYBRDqnYRhGQ2URbDlYkEI0hQnxBG6R/3BcjKCZ64Xq//aqA8iE/xKh7VAsJnJcQqQG1dvSmm0RcoggpkmL1ewcehQlSipCL+9ecExp9hSslABV9F+k3K6UJdlRYBlfgtvhFXWOA5nqWUMQ7w99kDMlkGjbvf7+sricU7Kzcar5hMlu0cuqfYxe0Sw2alomXuGohXi0HpqmEhyLKPqxFv7SFKzBJIoORrsBCk+JJRLJpZLTuCHnXBSV/cc6UyovtaQNHMvnVFD7Mgor9YUKVYjnUvllkhF+sg+6jGyPi9yBadnle8HnIL4lbj25q+R4+0amLNc7JQy3MRWuLp4qBY1kj2Lh68vZUc9isSdJJOxpNqkWQB7kXaLMRtx7cjCDlJb6e8rh4lV1SwpIqXISb3kuT9obdge17tWgezRrEFTUiTEXvBUi3dS/KNYMtTGUo7UbYzbV3JJ9rq7BjJYagXXuRboBYWmwTDWvu8sz1S70pHgFLnTZuf2WBVUNBW5ie32Jv1YouSGeJ/K9bMvLv2Q9IWg3tJ2qJk5Wz0RzC2+HtJUoJax9GeA9svQNQ0T/QRjREAAAAASUVORK5CYII=";
   const AV_AKECHI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAADgUlEQVR4Xq2YCa7iMBBECfr3IpyMcLLAyTIqi5ep9G8vYaakKMRruXczXS6XbVmWi/B6vcp7nufydqhPj/q83+ewjt564ljAHPZkPd632+3yfD5L/09GJgPkIjTfyQuQc/L+2/dkfm3da8omkV4mtRrY1Mm3kElaUhSu8TTfIEqBDZG6q7QFNOFIJRhtJNsgtjnJaKsIISPgYNz7/S7N+h5S8YidZmMy1fVIOqTmnzMqRWp4a82w3QaRBIBgdLpo49hgk2BUtYhFCWQ27LbXsvEsMkR7/qXimtsLOlVP3W5vPc9txUqQ2mBGEnt6PB4HCWUONOIUo7Y45CTRjlB1K8h6sI6HiKbTwrUlATdsgVNjwLE/c5pM5T0zcQx5MQuSHzPiUcocqJaBXDB+iBgLUwnWNouhIkO0rZZ6a/N9n2KDmZqdpMeu2liXWCweaiR7Hq95h1zcAovhzXpv2/bLnjy2QczfPj/aYvZdCPZc3skB2hR21nVN05ojBmUPV5lzocFig63gnEHj2YCF9K1nxEM1Tg6nd3YIooTeO8GMpNuSL6b2+/2eOpOHIFQb053IRc91LXo1M83zvCEFTz0xmMreokPVpDVN0x7M3SO1vqdLEfWA7glAQCibSPLojqLfy7Lsvz/3lm0E67qW8cLn8Pva6nPQz/rsqXHqEySFnZCT1GDfQIvEDTJoHuM0h4c2vfVABnKQYp+dIB2Q4eQuxWyjHiABEeBE0JYT1r58HyQICQE1uQRZWBueAVpx6aMdpM0haIdg4RElFdXDBt/CSUT7yyQHH1S8B2p5pAKupyxPd99CnkjYABQdauf6EIsKPLhUM+rMquUYSL8B8Y3DuwDUR2jR/iJMG4T3aiaLabTF+u8snBzS05ouAO1FTDwIxg3SQTj4n8DRYqiBA3bnmIorV5Clqt5YAZtD8qRRUhzqjJnLJQ2usUp2aGH1t8bU4OSEGjnUmZETpk+wbFYiFAaj1UqE5ruN47kN5f2VIF6lRfRk0uJ0tf4WIBeL1xFyYDg7xMzSA0E3ZqaRnA5E8pATe4gVSA2etnwOlc4oioq5J8SIn0Hq9r96VftllyK1eRbJMsYQOOlZxJKJKsSLCq/r2CeLdS1MWoQU8y9eGsMTsc5T6Jm4CkouFjH+WRfZMzk4/kMAMQ7taXLkQhVxqGa4qRH3RuAXIOCk1d+67PfwByuIyPvbvEQbAAAAAElFTkSuQmCC";
 
-  // 챕터 정의 (31단계 -> 6개 친절한 챕터)
-  const CHAPTERS = [
-    { from: 1,  to: 4,  code: 'CH.01', name: '처마 밑 첫 만남',   sub: '시계 정지와 화면 읽는 법' },
-    { from: 5,  to: 10, code: 'CH.02', name: '탐색과 숙직실 진입', sub: '물건 찾고 검문 통과하기' },
-    { from: 11, to: 17, code: 'CH.03', name: '창 너머와 무전기',  sub: '손짓 · 창틀 · 무전 대화' },
-    { from: 18, to: 23, code: 'CH.04', name: '옥상과 좀비 대응',  sub: '문 열기 · 대처 · 잠그기' },
-    { from: 24, to: 28, code: 'CH.05', name: '둘이 함께 움직이기', sub: '거들기 · 붙잡기 · 선택' },
-    { from: 29, to: 31, code: 'CH.06', name: '닷새째 새벽까지',   sub: '아침 점검과 이송 차량 규칙' },
-  ];
-
-  // 단계별 친절한 보조 가이드 팁 (초보자 막힘 방지)
-  const STEP_TIPS = {
-    1:  '다 읽으면 오른쪽 아래 [다음으로]를 눌러 시작해요.',
-    2:  '아래 파랗게 빛나는 [주변]을 열고 아케치 카드를 눌러 보세요. 잡지 않고 보내도 괜찮아요!',
-    5:  '아래 [주변] → 맨 위 구역 카드의 [주변 탐색]을 누르면 진행 막대가 차올라요.',
-    6:  '아래 [가방]을 열고 ‘이곳 바닥’ 칸의 배터리를 누르면 가방에 들어가요.',
-    8:  '아래 [지도]를 누른 뒤, 검문대 칸을 누르면 걸어가기 시작해요.',
-    9:  '[주변]에서 검사원 카드를 찾아 [검사 받기]를 눌러 통과해요.',
-    10: '[지도]에서 숙직실을 누르면 건물 안으로 들어가요.',
-    12: '화면 맨 아래 입력창 왼쪽의 [창 너머 · 손짓] 버튼을 눌러 보세요.',
-    13: '[가방]에서 배터리를 누른 뒤 [창틀에 두기]를 고르면 유리창 너머로 건네져요.',
-    14: '잠깐 기다리면 아케치가 배터리를 챙겨 무전기를 고쳐요.',
-    16: '맨 아래 입력창에 짧은 인사라도 적어 전송해 보세요!',
-    17: '예: *고개를 끄덕인다* 처럼 문장 양끝에 별표(*)를 붙여 보내 보세요.',
-    18: '[주변]에서 옥상 문 카드를 찾아 [열기]를 눌러 걸쇠를 풀어요.',
-    19: '[지도]에서 옥상을 눌러 위로 올라가 보세요.',
-    21: '[주변]의 좀비 카드에서 [밀어내기]나 [맞서기]를 눌러 보세요. 연습에선 물리지 않아요.',
-    22: '[지도]에서 숙직실을 눌러 안전하게 내려와요.',
-    23: '[주변]의 옥상 문 카드에서 [잠그기]를 누르면 밤에 안전해요.',
-    24: '아케치가 검문을 통과해 숙직실로 들어오는 중이에요. 잠시 지켜봐 주세요.',
-    26: '[주변]의 아케치 카드에서 [거들기]를 누르면 둘이 함께 탐색해요.',
-    27: '[주변]의 아케치 카드에서 [붙잡기]를 눌러 걸음을 멈춰 세워 보세요.',
-  };
-
-  // 화자/아이콘 매핑
-  const AKECHI_STEPS = new Set([2, 11, 14, 24, 25, 26, 27]);
-  const REN_STEPS = new Set([5, 6, 7, 8, 9, 10, 12, 13, 16, 17, 18, 19, 21, 22, 23]);
-  const WAIT_STEPS = new Set([14, 24]);
-
-  function getChapter(step) {
-    return CHAPTERS.find((c) => step >= c.from && step <= c.to) || CHAPTERS[0];
-  }
+  // 챕터·말하는 사람·팁·지켜보기 여부는 연습 판 단계(tutorial.js)가 코치 카드에 data-로 실어 보낸다
 
   // 부드러운 2음 겨울 완료 차임
   let tCtx = null;
@@ -2889,8 +2854,9 @@ body.danger .hud-scene .alert{top:30px}
 
     const hasNext = !!coach.querySelector('[data-act="coachNext"]');
     const isLast = !!coach.querySelector('[data-act="home"]');
-    const isWait = WAIT_STEPS.has(step);
-    const ch = getChapter(step);
+    const D = stepEl.closest('.ch2').dataset;
+    const isWait = D.wait === '1';
+    const ch = { code: D.ch || 'CH.01', name: D.chname || '', sub: D.chsub || '' };
     const pct = Math.max(3, Math.round((step / total) * 100));
 
     const cleared = lastStep > 0 && step > lastStep;
@@ -2901,10 +2867,10 @@ body.danger .hud-scene .alert{top:30px}
     // 화자 아바타 결정
     let avHtml = '<div class="tut-radio-ico">FM<br>22:15</div>';
     let speaker = '대피소 현장 브리핑';
-    if (AKECHI_STEPS.has(step)) {
+    if (D.sp === 'akechi') {
       avHtml = `<img src="${AV_AKECHI}" alt="아케치">`;
       speaker = '아케치 고로 · 파트너';
-    } else if (REN_STEPS.has(step)) {
+    } else if (D.sp === 'ren') {
       avHtml = `<img src="${AV_REN}" alt="렌">`;
       speaker = '아마미야 렌 · 내 행동';
     }
@@ -2934,7 +2900,7 @@ body.danger .hud-scene .alert{top:30px}
       footHtml = `<span class="tut-mission">▶ 파랗게 깜빡이는 버튼을 눌러 직접 해 보세요!</span>`;
     }
 
-    const tip = STEP_TIPS[step] ? `<div class="tut-tip"><b style="margin-right:6px;color:#CFD1D5">TIP</b>${formatKeys(STEP_TIPS[step])}</div>` : '';
+    const tip = D.tip ? `<div class="tut-tip"><b style="margin-right:6px;color:#CFD1D5">TIP</b>${formatKeys(D.tip)}</div>` : '';
     const stamp = cleared ? '<div class="tut-clear-stamp">✓ CLEAR</div>' : '';
 
     enhancing = true;
