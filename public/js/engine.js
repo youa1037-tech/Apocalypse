@@ -981,7 +981,7 @@ function stepNoise(s, d) {
 function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] = (s.noise[z] || 0) + n; }
 export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
 // 구역마다 잘 나오는 것이 다르다: [흔한 것, 드문 것, 귀한 것]
-const DEEP_LOOT = {
+export const DEEP_LOOT = {
   market:     [['food', 'water', 'cloth', 'food'], ['can', 'choco', 'hotpack', 'battery'], ['coffee', 'blanket', 'tool']],
   pharmacy:   [['reagent', 'syringe', 'alcohol'], ['painkiller', 'bandage', 'reagent'], ['suppressant', 'kit']],
   pump:       [['water', 'plank', 'cloth'], ['tool', 'plank', 'hotpack'], ['jug', 'blanket']],
