@@ -17,6 +17,7 @@ export const CFG = {
   DAYS: 5,                 // 마지막 이송: 5일째 05:00
   BUSES: [{ day: 3, seats: 1 }, { day: 5, seats: 2 }], // 첫 차는 한 자리, 마지막 차는 둘
   CAP: 5,                  // 가방 칸
+  LINK_DUR: { 'checkpoint-worksite': 12, 'market-residential': 10, 'pump-school': 10 }, // 새 구역까지 걷는 시간(게임 분)
   ROUTE_DUR: { market: { main: 20, alley: 40 }, pump: { main: 25, alley: 45 } }, // 검문대 ↔ 바깥: 큰길 / 뒷골목(게임 분)
   UNDER_DUR: { market: 30, pump: 35 }, // 숙직실 보일러실 계단 ↔ 지하 구간 ↔ 바깥(검문대를 거치지 않는다)
   UNDER_DARK: [0.5, 0.12], // 지하에서 어둠 속 좀비와 마주칠 확률: 조명 없음 / 있음
@@ -95,7 +96,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
+    eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, flare: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -140,10 +141,13 @@ export const CFG = {
 // ── 지도 ───────────────────────────────────────────────────
 export const ZONES = {
   eaves:      { outside: true,  exits: ['checkpoint', 'roof'], glass: 'dorm', sill: true },
-  checkpoint: { outside: true,  exits: ['eaves', 'dorm', 'market', 'pump'] },
-  market:     { outside: true,  exits: ['checkpoint', 'pharmacy'] },
+  checkpoint: { outside: true,  exits: ['eaves', 'dorm', 'market', 'pump', 'worksite'] },
+  market:     { outside: true,  exits: ['checkpoint', 'pharmacy', 'residential'] },
   pharmacy:   { outside: true,  exits: ['market'] },
-  pump:       { outside: true,  exits: ['checkpoint'] },
+  residential:{ outside: true,  exits: ['market'] },
+  pump:       { outside: true,  exits: ['checkpoint', 'school'] },
+  school:     { outside: true,  exits: ['pump'] },
+  worksite:   { outside: true,  exits: ['checkpoint'] },
   dorm:       { outside: false, exits: ['checkpoint', 'roof'], glass: 'eaves', sill: true, box: true, receiver: true },
   roof:       { outside: true,  exits: ['eaves', 'dorm'] },
 };
@@ -203,6 +207,7 @@ export const PERCEIVE = {
   penTurn:      P({ self: 'self', same: 'see' }),
   coffeeStart:  P({ self: 'self', same: 'see' }),
   warm:         P({ self: 'self', same: 'see' }),
+  flare:        P({ self: 'self', same: 'see', glass: 'see', near: 'see' }),
   snack:        P({ self: 'self', same: 'see' }),
   openCan:      P({ self: 'self', same: 'see' }),
   coffeeDone:   P({ self: 'self', same: 'see' }),
@@ -324,7 +329,7 @@ const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'knock2', 'ins
 export const ITEM_USE = {
   kit: 'diagnose', suppressant: 'inject', bandage: 'bandage', food: 'eat', water: 'drink', jug: 'drink',
   radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate', thermos: 'sip',
-  hotpack: 'warm', choco: 'snack', can: 'openCan',
+  hotpack: 'warm', choco: 'snack', can: 'openCan', flare: 'flare',
 };
 
 // ── 난수 (상태 안에 저장) ─────────────────────────────────────
@@ -343,7 +348,7 @@ export function createGame(seed, now, opts = {}) {
     v: 1, seed, rng: seed | 0, t: 0, lastReal: now, speed: 1,
     phase: opts.phase || 'prologue', paused: false, pauseReason: null,
     biteMode: 'random', dev: !!opts.dev, mode: opts.mode === 'survival' ? 'survival' : 'story',
-    players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0, pharmacy: 0 },
+    players: {}, items: {}, zombies: {}, noise: { eaves: 0, checkpoint: 0, dorm: 0, roof: 0, market: 0, pump: 0, pharmacy: 0, residential: 0, school: 0, worksite: 0 },
     roofDoor: { locked: true }, beacon: { on: false, by: null, since: 0 }, checkpointOpen: true, regOpen: false, bcast: false,
     routes: { main: 'calm', alley: 'calm' }, morning: null, busHere: false, end: null,
     diary: [], lastDiaryT: 0, endDiary: { ren: null, akechi: null }, archive: opts.archive || [], feats: [],
@@ -392,6 +397,11 @@ export function createGame(seed, now, opts = {}) {
   for (const [k, need] of [['reagent', 1], ['alcohol', 1], ['syringe', 2], ['reagent', 2], ['cloth', 2], ['reagent', 3], ['syringe', 3], ['painkiller', 4]]) {
     addItem(s, k, { zone: 'pharmacy' }, { hidden: { ren: need, akechi: need } });
   }
+  // 주택가 · 중학교 · 공사장: 저마다 잘 나오는 것이 다르다
+  for (const [k, need] of [['food', 1], ['cloth', 1], ['can', 2], ['blanket', 3], ['painkiller', 2], ['hotpack', 3]]) addItem(s, k, { zone: 'residential' }, { hidden: { ren: need, akechi: need } });
+  for (const [k, need] of [['water', 1], ['bandage', 1], ['food', 2], ['choco', 2], ['kit', 3], ['battery', 3]]) addItem(s, k, { zone: 'school' }, { hidden: { ren: need, akechi: need } });
+  for (const [k, need] of [['plank', 1], ['plank', 1], ['ties', 2], ['tool', 3], ['flare', 3]]) addItem(s, k, { zone: 'worksite' }, { hidden: { ren: need, akechi: need } });
+  addItem(s, 'pipe', { zone: 'worksite' }, { hidden: { ren: 2, akechi: 2 }, data: { dur: CFG.WEAPONS.pipe.dur } });
   s.keyAt = keyAt;
   // 일정
   const at = (t, kind, data = {}) => s.sched.push({ t, kind, data, done: false });
@@ -958,13 +968,13 @@ function fire(s, ev) {
 function wakeIfAsleepPA(s, r) { const p = s.players[r]; if (p.asleep) { p.asleep = false; if (p.task && p.task.kind === 'rest') p.task = null; } }
 
 // ── 생존 모드 ──
-const OUT_ZONES = ['market', 'pump', 'pharmacy', 'checkpoint', 'eaves'];
+const OUT_ZONES = ['market', 'pump', 'pharmacy', 'checkpoint', 'eaves', 'residential', 'school', 'worksite'];
 function survivalMorning(s, day, at) {
   const S = CFG.SURV;
   // 바깥이 조금씩 다시 차오른다(날이 갈수록 덜)
   const n = Math.max(S.restock[1], S.restock[0] - Math.floor(day / 2));
   for (let i = 0; i < n; i++) {
-    const z = pickOne(s, ['market', 'market', 'pump', 'pharmacy', 'checkpoint']);
+    const z = pickOne(s, ['market', 'pump', 'pharmacy', 'checkpoint', 'residential', 'school', 'worksite']);
     const x = rng(s), tier = x < 0.7 ? 0 : x < 0.95 ? 1 : 2;
     const k = pickOne(s, DEEP_LOOT[z][tier]);
     addItem(s, k, { zone: z }, { hidden: { ren: 1 + (rng(s) < 0.4 ? 1 : 0), akechi: 1 + (rng(s) < 0.4 ? 1 : 0) }, ...(CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : k === 'jug' ? { data: { left: 0 } } : {}) });
@@ -980,7 +990,7 @@ function survivalMorning(s, day, at) {
   for (const r of ROLES) if (!s.players[r].dead) log(s, r, 'pa', 'paSurvDay', { day });
 }
 function survivalDrop(s) {
-  const z = pickOne(s, ['market', 'pump', 'pharmacy']);
+  const z = pickOne(s, ['market', 'pump', 'pharmacy', 'residential', 'school', 'worksite']);
   s.drop = { zone: z, t: s.t };
   for (let i = 0; i < CFG.SURV.dropItems; i++) {
     const tier = rng(s) < 0.5 ? 1 : 2, k = pickOne(s, DEEP_LOOT[z][tier]);
@@ -998,7 +1008,7 @@ export function spawnZombie(s, zone, opts = {}) {
   const zo = Math.floor(rng(s) * CFG.ORIGINS);
   let ty = opts.of ? 'walker' : opts.ty;
   if (!ty) {
-    const x = rng(s), far = zone === 'market' || zone === 'pump' || zone === 'pharmacy';
+    const x = rng(s), far = ['market', 'pump', 'pharmacy', 'residential', 'school', 'worksite'].includes(zone);
     ty = far && isDay(s.t) ? (x < 0.4 ? 'sleeper' : 'walker') : !isDay(s.t) && ZONES[zone].outside ? (x < 0.3 ? 'tracker' : 'walker') : 'walker';
   }
   const tough = !opts.of && ty !== 'horde' && rng(s) < CFG.TOUGH;
@@ -1028,6 +1038,9 @@ export const DEEP_LOOT = {
   pump:       [['water', 'plank', 'cloth'], ['tool', 'plank', 'hotpack'], ['jug', 'blanket']],
   checkpoint: [['bandage', 'plank'], ['food', 'hotpack', 'choco'], ['kit', 'can']],
   eaves:      [['plank', 'cloth'], ['hotpack', 'plank'], ['blanket']],
+  residential:[['food', 'cloth', 'water'], ['can', 'hotpack', 'painkiller', 'choco'], ['blanket', 'coffee', 'kit']],
+  school:     [['water', 'food', 'bandage'], ['choco', 'battery', 'kit', 'cloth'], ['jug', 'flare', 'extinguisher']],
+  worksite:   [['plank', 'cloth', 'plank'], ['tool', 'ties', 'battery'], ['flare', 'pipe', 'tool']],
   roof:       [['plank'], ['tool', 'plank'], ['battery']],
 };
 const RARE_NAME = ['common', 'uncommon', 'rare'];
@@ -1381,6 +1394,7 @@ function complete(s, r, t) {
       }
       { const cv = (s.carvings || {})[to]; if (cv && cv.length && s.flags.lost && s.flags.lost.who !== r) { const mine = cv.filter((c) => c.by === s.flags.lost.who); if (mine.length) log(s, r, 'see', 'carveSeen', { text: mine[mine.length - 1].text, by: mine[mine.length - 1].by, day: mine[mine.length - 1].day }); } }
       if (to === 'pharmacy' && !t.data.route && rng(s) < (isDay(s.t) ? 0.2 : 0.7)) spawnZombie(s, to);
+      { const A = { residential: [0.25, 0.6], school: [0.3, 0.75], worksite: [0.15, 0.5] }[to]; if (A && rng(s) < A[isDay(s.t) ? 0 : 1]) spawnZombie(s, to); }
       if (carried) { s.players[carried].zone = to; log(s, carried, 'self', 'carried.self', { zone: to, who: r }); }
       if (ledBody) {
         ledBody.zone = to; ledBody.st = 'idle'; ledBody.until = 0;
@@ -1599,6 +1613,19 @@ function complete(s, r, t) {
       feat(s, 'brew', { who: r, item: t.data.id });
       break;
     }
+    case 'flare': {
+      // 조명탄: 옆 구역으로 던진다 — 여기 있던 것이 불빛을 따라가고, 이 자리 소리는 가라앉는다
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      const outs = ZONES[p.zone].exits.filter((x) => ZONES[x].outside && x !== 'roof');
+      const to = outs.length ? pickOne(s, outs) : null;
+      const zz = zombieIn(s, p.zone);
+      if (zz && to && !tame(zz)) { zz.zone = to; zz.st = 'idle'; }
+      s.noise[p.zone] = 0;
+      if (to) addNoise(s, to, noiseMax(s) * 0.5);
+      emit(s, 'flare', r, p.zone, { zone: to, lured: !!(zz && to) });
+      break;
+    }
     case 'warm':
       if (!it || it.loc.bag !== r) return;
       delete s.items[it.id];
@@ -1713,7 +1740,7 @@ function complete(s, r, t) {
       if (p.zone === 'roof') prev.alley = { v: s.routes.alley, t: s.t };
       p.scouted = prev;
       emit(s, 'scout', r, p.zone, { main: prev.main.v, alley: prev.alley ? prev.alley.v : null });
-      if (r === 'akechi') for (const z of ['market', 'pump', 'pharmacy']) log(s, r, 'self', 'scoutLoot.self', { zone: z, left: itemsAt(s, z).some((i) => !i.found && i.hidden && !i.hiddenBy) });
+      if (r === 'akechi') for (const z of ['market', 'pump', 'pharmacy', 'residential', 'school', 'worksite']) log(s, r, 'self', 'scoutLoot.self', { zone: z, left: itemsAt(s, z).some((i) => !i.found && i.hidden && !i.hiddenBy) });
       break;
     }
     case 'board':
@@ -1814,7 +1841,7 @@ export function applyCommand(s, r, cmd, now) {
       const far = isFar(p.zone, to);
       const route = far ? (cmd.route === 'alley' ? 'alley' : 'main') : null;
       const dest = far ? (to === 'checkpoint' ? p.zone : to) : null;
-      const base = far ? CFG.ROUTE_DUR[dest][route] : retreat ? CFG.DUR.retreat : CFG.DUR.move;
+      const base = far ? CFG.ROUTE_DUR[dest][route] : retreat ? CFG.DUR.retreat : (CFG.LINK_DUR[[p.zone, to].sort().join('-')] || CFG.DUR.move);
       const heavy = isHeavy(s, r) && !(p.carryHelp && s.players[p.carryHelp].zone === p.zone);
       // 밤에 검문대로 돌아오는 어두운 길: 손전등도 비상등도 없으면 더듬어 찾는다
       const darkRet = far && to === 'checkpoint' && !retreat && !isDay(s.t) && !hasKind(s, r, 'light') && !(s.beacon && s.beacon.on);

@@ -45,7 +45,7 @@ const ZONE_SPOTS = {
     if (v.isDay) out.push({ id: 'road', x: 14, y: 22, w: 26, h: 52, label: '큰길 살피기', cmd: { type: 'scout' } });
     out.push({ id: 'snow', x: 6, y: 97, w: 92, h: 22, label: '주변 뒤지기', cmd: { type: 'search' } });
     const pin = (to, label, side, y) => { const e = ex(to); if (e) out.push({ id: 'go-' + to, x: side === 'l' ? 0 : 184, y, w: 8, h: 14, label, move: to, off: !!e.why, pin: side }); };
-    pin('eaves', '◀ 처마', 'l', 40); pin('market', '◀ 상점가', 'l', 58); pin('pump', '급수소 ▶', 'r', 40);
+    pin('eaves', '◀ 처마', 'l', 40); pin('market', '◀ 상점가', 'l', 58); pin('pump', '급수소 ▶', 'r', 40); pin('worksite', '공사장 ▶', 'r', 58);
     return out;
   },
   dorm(v) {
@@ -91,6 +91,7 @@ const ZONE_SPOTS = {
     if (v.zone.floor.length) out.push({ id: 'floor', x: 6, y: 98, w: 96, h: 20, label: '바닥 줍기', sheet: 'bag' });
     const e = v.zone.exits.find((x) => x.to === 'checkpoint'); if (e) out.push({ id: 'go-checkpoint', x: 0, y: 22, w: 8, h: 14, label: '◀ 검문대', move: 'checkpoint', off: !!e.why, pin: 'l' });
     { const ph = v.zone.exits.find((x) => x.to === 'pharmacy'); if (ph) out.push({ id: 'go-pharmacy', x: 184, y: 22, w: 8, h: 14, label: '약국 ▶', move: 'pharmacy', off: !!ph.why, pin: 'r' }); }
+    { const rs = v.zone.exits.find((x) => x.to === 'residential'); if (rs) out.push({ id: 'go-residential', x: 184, y: 62, w: 8, h: 14, label: '주택가 ▶', move: 'residential', off: !!rs.why, pin: 'r' }); }
     return out;
   },
   pharmacy(v) {
@@ -109,9 +110,20 @@ const ZONE_SPOTS = {
     out.push({ id: 'snow', x: 4, y: 98, w: 66, h: 20, label: '주변 뒤지기', cmd: { type: 'search' } });
     if (v.zone.floor.length) out.push({ id: 'floor', x: 124, y: 98, w: 64, h: 20, label: '바닥 줍기', sheet: 'bag', la: 'r' });
     const e = v.zone.exits.find((x) => x.to === 'checkpoint'); if (e) out.push({ id: 'go-checkpoint', x: 0, y: 40, w: 8, h: 14, label: '◀ 검문대', move: 'checkpoint', off: !!e.why, pin: 'l' });
+    { const sc = v.zone.exits.find((x) => x.to === 'school'); if (sc) out.push({ id: 'go-school', x: 184, y: 40, w: 8, h: 14, label: '중학교 ▶', move: 'school', off: !!sc.why, pin: 'r' }); }
     return out;
   },
+  // 새 구역: 뒤질 곳 두 군데 + 바닥 + 돌아가는 길
+  residential(v) { return simpleZone(v, [{ id: 'houses', x: 8, y: 24, w: 110, h: 70 }, { id: 'snow', x: 120, y: 98, w: 66, h: 20 }], 'market', '◀ 상점가'); },
+  school(v) { return simpleZone(v, [{ id: 'halls', x: 40, y: 20, w: 140, h: 72 }, { id: 'snow', x: 4, y: 98, w: 90, h: 20 }], 'pump', '◀ 급수소'); },
+  worksite(v) { return simpleZone(v, [{ id: 'stack', x: 96, y: 50, w: 90, h: 46 }, { id: 'snow', x: 4, y: 98, w: 90, h: 20 }], 'checkpoint', '◀ 검문대'); },
 };
+function simpleZone(v, spots, back, label) {
+  const out = spots.map((p) => ({ ...p, label: '뒤지기', cmd: { type: 'search' } }));
+  if (v.zone.floor.length) out.push({ id: 'floor', x: 100, y: 100, w: 88, h: 18, label: '바닥 줍기', sheet: 'bag', la: 'r' });
+  const e = v.zone.exits.find((x) => x.to === back); if (e) out.push({ id: 'go-' + back, x: 0, y: 40, w: 8, h: 14, label, move: back, off: !!e.why, pin: 'l' });
+  return out;
+}
 
 export function hotspotsFor(v) {
   if (!v || !v.zone || v.phase !== 'play' || v.me.dead) return [];

@@ -362,7 +362,83 @@ function bgPharmacy(g, ts) {
   for (let i = 0; i < 26; i++) R(g, 46 + r() * 140, 99 + r() * 18, 2, 1, r() < 0.5 ? C.snow : C.ice);
 }
 
-const BG = { eaves: bgEaves, checkpoint: bgCheckpoint, dorm: bgDorm, roof: bgRoof, market: bgMarket, pump: bgPump, pharmacy: bgPharmacy };
+// 8. 주택가 (residential) — 얼어붙은 연립주택, 열린 현관, 빈 개 사슬
+function bgResidential(g, ts) {
+  R(g, 0, 0, W, H, C.sky);
+  starsC(g, 20, 30, 37);
+  skylineC(g, 60, 23, 0.05);
+  // 연립주택 두 동
+  for (const [x, w, h] of [[6, 84, 66], [100, 86, 58]]) {
+    const top = 96 - h;
+    R(g, x, top, w, h, C.wall);
+    R(g, x - 2, top - 4, w + 4, 5, C.roof); R(g, x - 2, top - 5, w + 4, 1, C.snow);
+    const r = rand(x + 3);
+    for (let wy = top + 8; wy < 80; wy += 16) for (let wx = x + 6; wx < x + w - 12; wx += 18) {
+      const lit = r() < 0.12;
+      R(g, wx, wy, 10, 9, lit ? C.warmDim : C.black);
+      R(g, wx, wy + 9, 10, 1, C.snowShade);
+    }
+  }
+  // 열린 현관문(안이 어둡다)
+  R(g, 40, 78, 14, 18, C.black); R(g, 54, 78, 3, 18, C.wallHi);
+  R(g, 140, 80, 12, 16, C.black);
+  // 개집과 빈 사슬
+  R(g, 74, 86, 14, 10, C.wallHi); R(g, 72, 84, 18, 3, C.roof); R(g, 78, 90, 6, 6, C.black);
+  line(g, 88, 92, 98, 97, C.metal);
+  // 눈 바닥, 얼어붙은 빨랫줄
+  line(g, 0, 30, 100, 36, '#2B2C2E');
+  for (const x of [20, 34, 60]) R(g, x, 32 + ((x / 20) | 0), 4, 6, C.snowShade);
+  R(g, 0, 96, W, 24, C.snow); R(g, 0, 96, W, 2, C.snowShade);
+  const r2 = rand(5); for (let i = 0; i < 10; i++) R(g, r2() * W, 102 + r2() * 14, 3, 1, C.ice);
+}
+
+// 9. 중학교 (school) — 임시 대피소였던 체육관 복도, 흩어진 간이침대
+function bgSchool(g, ts) {
+  R(g, 0, 0, W, H, C.wallDark);
+  // 천장 형광등 줄(하나만 살아 있다)
+  R(g, 0, 0, W, 8, C.roof);
+  for (let x = 10; x < W; x += 46) R(g, x, 8, 30, 2, C.metal);
+  const fl = Math.floor(ts / 400) % 9 === 0 ? 0.1 : 0.5;
+  R(g, 102, 8, 30, 2, `rgba(234,235,236,${fl})`); R(g, 96, 10, 42, 50, `rgba(234,235,236,${fl * 0.07})`);
+  // 벽: 게시판, 창 너머 눈
+  R(g, 0, 10, W, 64, C.wall);
+  R(g, 8, 20, 40, 26, C.wallHi); R(g, 10, 22, 36, 22, '#2F3134');
+  for (let i = 0; i < 5; i++) R(g, 12 + i * 7, 25 + (i % 2) * 6, 5, 7, C.snowShade);
+  for (const x of [60, 100, 140]) { R(g, x, 18, 30, 30, C.sky); R(g, x + 14, 18, 2, 30, C.wallHi); R(g, x, 32, 30, 2, C.wallHi); R(g, x, 44, 30, 4, C.snow); }
+  // 바닥 마루 + 간이침대 · 담요
+  R(g, 0, 74, W, 46, '#2A2622');
+  for (let y = 78; y < H; y += 6) R(g, 0, y, W, 1, '#1F1C19');
+  for (const [x, y] of [[14, 84], [70, 92], [128, 82]]) { R(g, x, y, 40, 8, C.metal); R(g, x + 2, y - 3, 36, 4, C.metalHi); R(g, x + 4, y - 4, 18, 3, C.ice); R(g, x, y + 8, 2, 6, C.metal); R(g, x + 38, y + 8, 2, 6, C.metal); }
+  // 떨어진 급식 쟁반
+  R(g, 112, 104, 14, 6, C.metalHi); R(g, 114, 106, 4, 2, C.wallDark);
+}
+
+// 10. 공사장 (worksite) — 멈춘 크레인, 비닐 덮은 자재, 철골
+function bgWorksite(g, ts) {
+  R(g, 0, 0, W, H, C.sky);
+  starsC(g, 18, 40, 61);
+  skylineC(g, 66, 19, 0.04);
+  // 크레인
+  R(g, 150, 10, 4, 86, C.metal);
+  for (let y = 12; y < 96; y += 6) line(g, 150, y, 154, y + 6, C.metalHi);
+  R(g, 60, 10, 120, 3, C.metal); line(g, 60, 13, 152, 30, C.metalHi);
+  const sw = Math.round(Math.sin(ts / 900) * 2);
+  line(g, 84, 13, 84 + sw, 46, C.metalHi); R(g, 81 + sw, 46, 7, 5, C.roof);
+  // 철골 뼈대
+  for (const x of [14, 40]) R(g, x, 34, 3, 62, C.wallHi);
+  for (const y of [34, 54, 74]) R(g, 14, y, 29, 2, C.wallHi);
+  // 비닐 덮은 자재 더미 · 판자
+  R(g, 96, 72, 90, 24, '#2F3134'); R(g, 94, 70, 94, 4, C.ice);
+  for (let x = 98; x < 184; x += 9) R(g, x, 74, 1, 20, '#24262A');
+  R(g, 100, 64, 40, 4, '#5A4B3A'); R(g, 104, 60, 36, 4, '#6B5845');
+  // 펜스 · 눈 바닥
+  for (let x = 0; x < 92; x += 6) R(g, x, 84, 1, 12, C.metal);
+  R(g, 0, 84, 92, 1, C.metal);
+  R(g, 0, 96, W, 24, C.snow); R(g, 0, 96, W, 2, C.snowShade);
+  R(g, 54, 104, 22, 4, '#3B3E42');
+}
+
+const BG = { eaves: bgEaves, checkpoint: bgCheckpoint, dorm: bgDorm, roof: bgRoof, market: bgMarket, pump: bgPump, pharmacy: bgPharmacy, residential: bgResidential, school: bgSchool, worksite: bgWorksite };
 
 export function background(zone, now = 0) {
   if (!cache[zone]) cache[zone] = makeCtx();
