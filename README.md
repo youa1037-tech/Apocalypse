@@ -4,6 +4,8 @@
 
 ## 온라인으로 올리기 (Cloudflare)
 
+지금 주소: **https://apocalypse.youa1037.workers.dev** — GitHub `main`에 합칠 때마다 Cloudflare가 자동으로 다시 배포합니다(Workers Builds).
+
 컴퓨터에 Node.js가 있어야 합니다. 이 폴더에서:
 
 ```
@@ -12,7 +14,7 @@ npx wrangler login      # 브라우저가 열리면 Cloudflare 계정으로 허�
 npx wrangler deploy
 ```
 
-끝나면 `https://saebyeok.<내-계정>.workers.dev` 주소가 나옵니다.
+끝나면 `https://apocalypse.<내-계정>.workers.dev` 주소가 나옵니다.
 - 방 만들기 → 주소 끝의 `#코드`까지 복사해 친구에게 보내기 → 각자 렌/아케치 선택
 - 시험 도구가 필요하면 주소 뒤에 `?dev=1`을 붙이고 방을 만드세요.
 - 내 컴퓨터에서만 돌려 보려면 `npx wrangler dev`
