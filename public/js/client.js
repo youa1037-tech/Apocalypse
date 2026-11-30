@@ -127,6 +127,8 @@ const dur = (min) => { min = Math.max(0, Math.ceil(min)); return min >= 60 ? `${
 let MS_NOW = CFG.MS_PER_MIN; // 지금 게임 1분이 실제 몇 ms인가(낮·밤·배속) — refresh에서 맞춘다
 const CRAFT_LABEL = { bandage: '붕대 만들기', mend: '무기 손질', trap: '소음 덫 만들기', spikes: '옥상 문에 가시 판자', meltwater: '눈 녹여 물 만들기', torch: '횃불 만들기' };
 const CRAFT_DESC = { bandage: '붕대 1', mend: '무기 내구 회복', trap: '바깥에 놓으면 끌어와 묶어 둔다', spikes: '문이 절반만 닳는다', meltwater: '비축 물 +2', torch: '하룻밤 불빛' };
+// 골든타임 남은 시간: 이 동안은 시간이 느려지므로 실제 초로 보여 준다
+const goldLeft = (min) => { const sec = Math.max(0, Math.ceil(min * CFG.BITE_MS_PER_MIN / 1000)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 const secs = (min) => Math.max(0, Math.ceil(min * MS_NOW / 1000));
 
 // ── 호스트: 로컬(한 기기 두 화면) ───────────────────────────────
@@ -629,7 +631,7 @@ const ui = {
     const row = (ic, cls, label, val) => `<div class="srow"><span class="tile t-${cls}">${icon(ic, 18)}</span><div class="sbody"><div class="sl"><span>${label}</span><b>${val}<small>/100</small></b></div><span class="bar b-${cls}"><i style="width:${Math.max(0, Math.min(100, val))}%"></i></span></div></div>`;
     const extra = [];
     if (m.bite && m.bite.next) extra.push(`다음 악화 ${clock(m.bite.next)}`);
-    if (m.amp && m.amp.ok) extra.push(`골든타임 ${Math.ceil(m.amp.left)}분`);
+    if (m.amp && m.amp.ok) extra.push(`골든타임 ${goldLeft(m.amp.left)}`);
     if (m.passed) extra.push('출입 띠');
     if (m.signed) extra.push('이송 접수');
     if (v.radio) extra.push('무전 연결');
@@ -1002,13 +1004,13 @@ const ui = {
       // 상대가 물린 자리를 내밀며 잘라 달라고 한다
       danger = true;
       const a = v.partner.ampAsk, pn2 = NAMES[v.partner.role], ready = a.blade && a.bind;
-      html = `<p><b>${esc(j(pn2, '이'))} ${esc(j(PART_TEXT[a.part], '을'))} 내민다.</b> 잘라 달라고 한다. 골든타임 ${Math.ceil(a.left)}분.${ready ? '' : ` <span class="dim">${!a.blade ? '쇠톱이나 칼' : '붕대나 천'}이 없다.</span>`}</p><div class="row"><button class="btn risk" data-cmd='${esc(JSON.stringify({ type: 'amputate', who: 'other' }))}'${ready ? '' : ' disabled'}>자른다</button><button class="btn" data-cmd="ampRefuse">못 하겠다</button></div>`;
+      html = `<p><b>${esc(j(pn2, '이'))} ${esc(j(PART_TEXT[a.part], '을'))} 내민다.</b> 잘라 달라고 한다. 골든타임 ${goldLeft(a.left)}.${ready ? '' : ` <span class="dim">${!a.blade ? '쇠톱이나 칼' : '붕대나 천'}이 없다.</span>`}</p><div class="row"><button class="btn risk" data-cmd='${esc(JSON.stringify({ type: 'amputate', who: 'other' }))}'${ready ? '' : ' disabled'}>자른다</button><button class="btn" data-cmd="ampRefuse">못 하겠다</button></div>`;
     } else if (m.amp && m.amp.ok && !(m.task && m.task.kind === 'amputate') && !(v.partner.task && v.partner.task.kind === 'amputate')) {
       // 골든타임: 열이 번지기 전에 잘라 낼 수 있다
       danger = true;
       const a = m.amp, pn2 = NAMES[v.partner.role], near = v.partner.rel === 'same' && v.partner.zone;
       const self = a.blade && a.bind && !a.selfBlocked;
-      html = `<p><b>${esc(j(PART_TEXT[a.part], '을'))} 물렸다.</b> ${Math.ceil(a.left)}분 안이라면 잘라 낼 수 있다.${a.blade && a.bind ? '' : ` <span class="dim">${!a.blade ? '쇠톱이나 칼' : '붕대나 천'}이 있어야 한다.</span>`}</p><div class="row">${a.selfBlocked ? '' : `<button class="btn risk" data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'${self ? '' : ' disabled'}>직접 자르기</button>`}${near ? (a.asked ? `<button class="btn" data-cmd="ampRefuse">${esc(pn2)}에게 내민 손 거두기</button>` : `<button class="btn inv" data-cmd="askAmputate">${esc(pn2)}에게 맡기기</button>`) : ''}</div>`;
+      html = `<p><b>${esc(j(PART_TEXT[a.part], '을'))} 물렸다.</b> 시간이 느려졌다. ${goldLeft(a.left)} 안에 잘라 내면 번지지 않는다.${a.blade && a.bind ? '' : ` <span class="dim">${!a.blade ? '쇠톱이나 칼' : '붕대나 천'}이 있어야 한다.</span>`}</p><div class="row">${a.selfBlocked ? '' : `<button class="btn risk" data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'${self ? '' : ' disabled'}>직접 자르기</button>`}${near ? (a.asked ? `<button class="btn" data-cmd="ampRefuse">${esc(pn2)}에게 내민 손 거두기</button>` : `<button class="btn inv" data-cmd="askAmputate">${esc(pn2)}에게 맡기기</button>`) : ''}</div>`;
     } else if (v.crowdAsk) {
       const dropTxt = v.crowdAsk.drop ? `${iname(v.crowdAsk.drop)}를 내려놓는다` : '빈손이라 버릴 건 없다';
       html = `<div class="at"><span>큰길의 무리가 따라붙었다!</span><span class="sec">${secs(v.crowdAsk.left)}초</span></div><div class="row wrap"><button class="btn risk" data-cmd='${esc(JSON.stringify({ type: 'crowdChoice', how: 'run' }))}'>그대로 달린다</button><button class="btn inv" data-cmd='${esc(JSON.stringify({ type: 'crowdChoice', how: 'veer' }))}'>짐 내리고 골목으로</button></div><p class="dim">골목: ${esc(dropTxt)} · 8분 더</p>`;
@@ -1386,8 +1388,8 @@ const ui = {
     }
     if (v.partner.rel === 'same' && (v.partner.down || v.partner.legLost || m.supporting)) row({ type: 'support' }, m.supporting ? '부축 그만' : v.partner.legLost ? `${NAMES[v.partner.role]} 부축해 이동` : `${NAMES[v.partner.role]} 부축하기`, '함께 이동 · 느려짐');
     if (m.amp && m.amp.ok) {
-      if (!m.amp.selfBlocked) raw(`<button class="li${m.amp.blade && m.amp.bind ? '' : ' off'}" ${m.amp.blade && m.amp.bind ? `data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'` : 'disabled'}><span>${esc(PART_TEXT[m.amp.part])} 직접 잘라 내기</span><span class="dim">${m.amp.blade && m.amp.bind ? `골든타임 ${Math.ceil(m.amp.left)}분 · 위험` : '쇠톱·칼과 붕대·천이 있어야 한다 · 위험'}</span></button>`, 0);
-      if (v.partner.rel === 'same' && v.partner.zone && !m.amp.asked) P(0), row({ type: 'askAmputate' }, `${NAMES[v.partner.role]}에게 맡기기`, `골든타임 ${Math.ceil(m.amp.left)}분`);
+      if (!m.amp.selfBlocked) raw(`<button class="li${m.amp.blade && m.amp.bind ? '' : ' off'}" ${m.amp.blade && m.amp.bind ? `data-cmd='${esc(JSON.stringify({ type: 'amputate' }))}'` : 'disabled'}><span>${esc(PART_TEXT[m.amp.part])} 직접 잘라 내기</span><span class="dim">${m.amp.blade && m.amp.bind ? `골든타임 ${goldLeft(m.amp.left)} · 위험` : '쇠톱·칼과 붕대·천이 있어야 한다 · 위험'}</span></button>`, 0);
+      if (v.partner.rel === 'same' && v.partner.zone && !m.amp.asked) P(0), row({ type: 'askAmputate' }, `${NAMES[v.partner.role]}에게 맡기기`, `골든타임 ${goldLeft(m.amp.left)}`);
     }
     raw(`<button class="li" data-sheet="talk"><span>쪽지 쓰기</span>${['eaves', 'dorm'].includes(z) ? '<span class="dim">창 서리에 쓰기 · 벽에 새기기도 여기서</span>' : ''}</button>`, 2);
     if (m.canLast) {
