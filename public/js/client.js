@@ -1466,7 +1466,7 @@ const ui = {
     const foot = `<div class="sh">일기 쓰기 · 나만 본다</div>
       <form id="journalForm" class="jform"><textarea id="journalIn" maxlength="${CFG.JOURNAL_MAX}" rows="2" placeholder="지금 드는 생각을 적는다. 시간은 흐르지 않고, ${esc(NAMES[v.partner.role])}는 보지 못한다."></textarea><button class="btn inv">적기</button></form>`;
     const jHtml = `<div class="sh">내 일기</div>${jr.length ? `<div class="jlist">${jr.map((e) => `<div class="je"><time>${e.day}일 ${clock(e.t)} · ${esc(zname(e.zone))}</time><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="dim">아직 적은 게 없다. 아래 칸에 쓰면 결산 때 비밀 시트와 함께 펼칠 수 있다.</p>'}`;
-    const bk = `<div class="row wrap" style="margin-top:8px"><button class="btn sm" data-act="logSave">기록 백업 (.txt)</button><button class="btn sm" data-act="logCopy">전부 복사</button></div>`;
+    const bk = `<div class="row wrap" style="margin-top:8px"><button class="btn sm" data-act="logHtml">HTML로 백업</button><button class="btn sm" data-act="logSave">.txt로 백업</button><button class="btn sm" data-act="logCopy">전부 복사</button></div>`;
     return { foot: foot + bk, top: `${jHtml}<div class="sh">생존일지</div>${diary}${arch}<div class="sh">기록</div><ul class="log">${v.log.map((e) => `<li class="k-${e.k}"><span class="lt">${clock(e.t)}</span><span class="lk">${tag[e.k] || ''}</span><span>${esc(fmt(e.key, e.a, v.role))}</span></li>`).join('')}</ul>` };
   },
   sheet_map(v) {
@@ -1678,7 +1678,7 @@ const ui = {
       html = `<div class="stp">STEP 03 / 03 · 시점 전환 · 비밀 시트</div>${head}${endHtml}${row('ren')}${row('akechi')}${storyHtml}${secHtml}${earned}
       <div class="sh">마지막으로 건넨 물건</div><p>${esc(give)}</p>
       ${plHtml}
-      <div class="row wrap"><button class="btn" data-act="saveImg">한 장으로 저장</button><button class="btn" data-act="logSave">기록 백업</button><button class="btn" data-act="restart">다시 하기</button></div>`;
+      <div class="row wrap"><button class="btn" data-act="saveImg">한 장으로 저장</button><button class="btn" data-act="logHtml">기록 백업</button><button class="btn" data-act="restart">다시 하기</button></div>`;
       this.lastCard = { c, role: v.role, story, ek, pek };
     }
     void mine;
@@ -1713,6 +1713,37 @@ function logText(ui) {
     L.push(`${clock(e.t)} ${tag[e.k] ? '[' + tag[e.k] + '] ' : ''}${fmt(e.key, e.a, role)}`);
   }
   return L.join('\n');
+}
+// HTML 백업: 브라우저로 바로 열어 읽는 한 장짜리 기록
+function logHtml(ui) {
+  const v = ui.view(); if (!v) return '';
+  const role = v.role, pr = role === 'ren' ? 'akechi' : 'ren';
+  const tag = { self: '나', see: '봄', hear: '들음', radio: '무전', pa: '안내', chat: '말' };
+  const H = [];
+  const jr = (v.me && v.me.journal) || [];
+  if (jr.length) H.push(`<h2>내 일기</h2>${jr.map((e) => `<div class="je"><time>${e.day}일 ${clock(e.t)} · ${esc(zname(e.zone))}</time><p>${esc(e.text)}</p></div>`).join('')}`);
+  if (v.diary && v.diary.length) H.push(`<h2>생존일지</h2>${v.diary.map((e) => `<div class="de"><b>${e.day}일째${e.last ? ' (마지막 날)' : ''}</b>${(e.feats || []).map((f) => `<div class="ft">${esc(featText(f))}</div>`).join('')}${['ren', 'akechi'].map((q) => (e.picks[q] || e.lines[q]) ? `<div><span class="dn">${esc(NAMES[q])}</span> ${e.picks[q] ? `<i>${esc(fmt(e.picks[q].type + '.same', e.picks[q].a, '_'))}</i>` : ''}${e.lines[q] ? ` “${esc(e.lines[q])}”` : ''}</div>` : '').join('')}</div>`).join('')}`);
+  let day = 0; const rows = [];
+  for (const e of v.log || []) {
+    const d = Math.floor((CFG.START_HOUR * 60 + (e.t || 0)) / 1440) + 1;
+    if (d !== day) { day = d; rows.push(`<li class="day">${d}일</li>`); }
+    const txt = fmt(e.key, e.a, role), who = e.k === 'chat' ? (txt.startsWith(NAMES[role]) ? ' me' : txt.startsWith(NAMES[pr]) ? ' pt' : '') : '';
+    rows.push(`<li class="k-${esc(e.k)}${who}"><time>${clock(e.t)}</time><span class="tg">${tag[e.k] || ''}</span><span class="tx">${esc(txt)}</span></li>`);
+  }
+  H.push(`<h2>기록</h2><ul class="log">${rows.join('')}</ul>`);
+  const css = `body{margin:0;background:#0d0d0f;color:#e8e6e1;font:15px/1.7 'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',monospace}main{max-width:720px;margin:0 auto;padding:32px 18px 64px}h1{font-size:22px;letter-spacing:.12em;margin:0 0 4px}.sub{color:#8a877f;font-size:13px;margin-bottom:28px}h2{font-size:15px;letter-spacing:.2em;border-bottom:1px solid #333;padding-bottom:6px;margin:36px 0 12px}.je,.de{border-left:2px solid #444;padding:4px 0 4px 12px;margin:10px 0}.je time{color:#8a877f;font-size:12px}.je p{margin:2px 0;white-space:pre-wrap}.ft{color:#b9b6ad;font-size:13px}.dn{font-weight:bold}ul.log{list-style:none;padding:0;margin:0}ul.log li{display:grid;grid-template-columns:52px 40px 1fr;gap:6px;padding:3px 0;border-bottom:1px dashed #1f1f22}ul.log li.day{display:block;text-align:center;color:#8a877f;letter-spacing:.3em;border:0;padding:18px 0 6px}time{color:#6f6c65;font-size:12px}.tg{color:#8a877f;font-size:12px}.k-pa .tx,.k-radio .tx{color:#d9c37a}.k-see .tx,.k-hear .tx{color:#b9b6ad}.k-chat .tx{font-weight:bold}.k-chat.me .tx{color:#ffffff}.k-chat.pt .tx{color:#e07a6a}@media print{body{background:#fff;color:#000}.k-chat.pt .tx{color:#a33}}`;
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>새벽 다섯 시 — ${esc(NAMES[role])}의 기록</title><style>${css}</style></head><body><main><h1>새벽 다섯 시</h1><div class="sub">${esc(NAMES[role])}의 기록 · 백업 ${esc(new Date().toLocaleString('ko-KR'))}</div>${H.join('')}</main></body></html>`;
+}
+async function saveLogHtml(ui) {
+  const html = logHtml(ui); if (!html) return;
+  await saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `saebyeok-기록-${NAMES[ui.view().role]}-${new Date().toISOString().slice(0, 10)}.html`);
+}
+async function saveBlob(blob, name) {
+  const dl = await dlP;
+  if (dl) { try { await dl.save({ filename: name, data: blob }); toast('기록을 백업했다'); } catch (err) { if (!err || err.code !== 'declined') toast('여기서는 저장할 수 없다'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('기록을 백업했다');
 }
 async function saveLogText(ui) {
   const txt = logText(ui); if (!txt) return;
@@ -1854,6 +1885,7 @@ document.addEventListener('click', (e) => {
   if (d.act === 'resNext') { ui.resStage = ui.resStage || {}; const vv = ui.view(); if (vv) ui.resStage[vv.role] = 2; ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'saveImg') { saveResultImage(ui); return; }
   if (d.act === 'logSave') { saveLogText(ui).catch((err) => { console.error(err); toast('백업하지 못했다'); }); return; }
+  if (d.act === 'logHtml') { saveLogHtml(ui).catch((err) => { console.error(err); toast('백업하지 못했다'); }); return; }
   if (d.act === 'logCopy') { copyLogText(ui).catch((err) => { console.error(err); toast('복사하지 못했다'); }); return; }
   if (d.act === 'restart') { ui.resStage = {}; ui.lastCard = null; }
   if (d.act === 'restart') { ui.coachTarget = null; ui.prev = {}; ui.page = {}; ui.pick = {}; ui.line = {}; ui.dpick = {}; ui.dline = {}; ui.host.restart(); ui.close(); ui.prev = {}; ui.refresh(); return; }
