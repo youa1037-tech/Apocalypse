@@ -2451,6 +2451,49 @@ body.danger .hud-scene .alert{top:30px}
 #overlookHud .ov:active{background:rgba(244,245,246,.18)}
 
 #pane .nr .rep{font:700 10px/1 ui-monospace,Menlo,Consolas,monospace;color:#6B6F74;margin-left:4px}
+
+/* ── 모바일 정리: 기록 창이 늘 보이도록 위아래를 조인다 ── */
+@media (max-width:480px){
+  /* 상태 · 할 일 시트: 좁은 화면에선 한 줄에 하나 */
+  #sheetBody .cards,.ledger{grid-template-columns:1fr}
+  /* 생존 HUD: 한 줄로 — 넘기기 버튼은 오른쪽에 짧게 */
+  #survHud{flex-wrap:nowrap;gap:4px;padding:3px 4px;margin-top:4px}
+  #survHud .sv{padding:1px 4px}
+  #survHud .sv i{font-size:9px}
+  #survHud .sv b{font-size:11px}
+  #survHud .sv small{display:none}
+  #survHud .svk .btn{padding:5px 8px;font-size:11px;min-height:0}
+  #survHud .svk .btn .lg{display:none}
+  /* 목표 줄 · 칩 · 입력 줄 */
+  body.ingame #goalbar{margin-top:4px;padding:3px 8px}
+  #chips{padding:4px 6px 3px;gap:3px}
+  #chips .thought{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+  #chips .chip{padding:5px 9px;font-size:12.5px}
+  body.ingame .dock{gap:6px;padding-top:6px}
+  #survHud .sv i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+  /* 칩 줄: 옆으로 밀 수 있다는 힌트 */
+  #chips .chiprow{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
+  /* 지도: 좁은 칸에선 상태 글자를 한 줄로 줄인다 */
+  .mz{padding:6px}
+  .mz .mzt b{font-size:12.5px;word-break:keep-all}
+  .mz .mzs{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:inline-block}
+  .mz.shut .mzs,.mz:not(.can):not(.here) .mzs{opacity:.75}
+  /* 로비 접수표: 항목 이름은 한 줄로 */
+  .slip-line>span{white-space:nowrap;flex:none}
+  .slip-line>b{text-align:right;word-break:keep-all}
+  /* 기록 창은 최소 이만큼은 남긴다 */
+  body.ingame #pane{min-height:120px}
+}
+/* 키가 작은 폰(아이폰 SE · 미니 · 작은 안드로이드): 무대를 줄여 기록 창을 넓힌다 */
+@media (max-width:480px) and (max-height:780px){
+  body.ingame #locPanel .scenewrap,body.ingame.scene-small #locPanel .scenewrap{height:23vh;min-height:140px}
+  body.ingame.scene-big #locPanel .scenewrap{height:38vh}
+  body.ingame .hdr4{padding-top:2px;padding-bottom:2px}
+}
+@media (max-width:480px) and (max-height:680px){
+  body.ingame #locPanel .scenewrap,body.ingame.scene-small #locPanel .scenewrap{height:20vh;min-height:118px}
+  #chips .thought{display:none}
+}
 </style>
 </head>
 <body>

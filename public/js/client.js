@@ -1224,7 +1224,7 @@ const ui = {
     const noise = nf == null ? '<small>—</small>' : Math.round(nf * 100) + '%' + (v.zone.cleared ? '<small>정리됨</small>' : '');
     const cell = (k, val, cls = '') => `<span class="sv${cls}"><i>${k}</i><b>${val}</b></span>`;
     let skip = '';
-    if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}까지 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
+    if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}<span class="lg">까지</span> 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
     const seesBeacon = ['dorm', 'roof', 'checkpoint', 'eaves', 'market', 'pump'].includes(m.zone);
     const bOn = seesBeacon && m.beacon && m.beacon.on;
     const html = `<div class="svr">${cell(surv ? '끝없는 밤' : `D${v.day} · 버스`, bus, !surv && left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
@@ -1276,7 +1276,8 @@ const ui = {
     if (ch === 'none') this.sigOpen = false;
     const input = $('#say'), btn = $('#sayBtn');
     if (input.disabled) { input.disabled = false; btn.disabled = false; }
-    const ph = ch === 'none' ? '말은 닿지 않는다 · *행동*은 쓸 수 있다' : ch === 'glass' ? '입 모양만 보인다 · *행동*은 보인다' : ch === 'radio' ? '무전으로 말하기 · *행동*은 별표로' : '말하기 · *행동*은 별표로';
+    const narrow = window.innerWidth <= 420;
+    const ph = narrow ? (ch === 'none' ? '혼잣말 · *행동*' : ch === 'glass' ? '입 모양 · *행동*' : ch === 'radio' ? '무전 · *행동*' : '말하기 · *행동*') : ch === 'none' ? '말은 닿지 않는다 · *행동*은 쓸 수 있다' : ch === 'glass' ? '입 모양만 보인다 · *행동*은 보인다' : ch === 'radio' ? '무전으로 말하기 · *행동*은 별표로' : '말하기 · *행동*은 별표로';
     if (input.placeholder !== ph) input.placeholder = ph;
   },
   // 시트
