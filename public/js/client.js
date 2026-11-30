@@ -1,5 +1,5 @@
 import { createGame, applyCommand, advance, viewFor, ITEM_USE, CFG, archiveOf, revive, msPerMin, DEEP_LOOT } from './engine.js';
-import { PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
+import { NIGHT_SPOT_TEXT, PART_TEXT, ZTYPE_TEXT, SCENE_TEXT, sceneLine, storyLines, secretLine, ENDING_TEXT, endingKey, endingText, PROLOGUE, ROUTE_TEXT, MARK_TEXT, FEAT_TEXT, STATUS_TEXT, STATUS_DESC, AVATARS, TACHIE, BUILD_TEXT, OFFER_TEXT, zlabel, NAMES, ZONE_TEXT, ITEM_TEXT, TASK_TEXT, SIGNAL_TEXT, PARTNER_TEXT, RESULT_TEXT, RESULT_CARD, fmt, j, iname, zname } from './text.js';
 import { draw, icon, background, W, H } from './scene.js';
 import { hotspotsFor, hotspotsHtml } from './hotspots.js';
 import { TutorialHost, STEPS, CHAPTERS } from './tutorial.js';
@@ -34,7 +34,7 @@ const ERRS = {
   notNight: '밤에만 할 수 있다.', scanDone: '오늘 밤은 더 잡히는 게 없다.', noMaterial: '재료가 모자란다.', notTogether: '둘이 숙직실에 깨어 있어야 한다.', talked: '오늘 밤 이야기는 이미 했다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
-  tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
+  tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', raidDark: '불빛(휴대 조명이나 횃불)이 있어야 들어갈 수 있다.', zHere: '그것이 버티고 있다. 먼저 처리해야 한다.', raided: '오늘 밤은 이미 뒤졌다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
 };
 
 // ── 시간 표시 ──────────────────────────────────────────────
@@ -125,6 +125,8 @@ const tipsSeen = (() => { try { return new Set(JSON.parse(localStorage.getItem(T
 const markTip = (id) => { tipsSeen.add(id); try { localStorage.setItem(TIP_KEY, JSON.stringify([...tipsSeen])); } catch {} };
 const dur = (min) => { min = Math.max(0, Math.ceil(min)); return min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min}분`; };
 let MS_NOW = CFG.MS_PER_MIN; // 지금 게임 1분이 실제 몇 ms인가(낮·밤·배속) — refresh에서 맞춘다
+const CRAFT_LABEL = { bandage: '붕대 만들기', mend: '무기 손질', trap: '소음 덫 만들기', spikes: '옥상 문에 가시 판자', meltwater: '눈 녹여 물 만들기', torch: '횃불 만들기' };
+const CRAFT_DESC = { bandage: '붕대 1', mend: '무기 내구 회복', trap: '바깥에 놓으면 끌어와 묶어 둔다', spikes: '문이 절반만 닳는다', meltwater: '비축 물 +2', torch: '하룻밤 불빛' };
 const secs = (min) => Math.max(0, Math.ceil(min * MS_NOW / 1000));
 
 // ── 호스트: 로컬(한 기기 두 화면) ───────────────────────────────
@@ -889,7 +891,8 @@ const ui = {
       T('수신기 · 밤', nt.scans < nt.scanMax ? `주파수 돌리기 ${nt.scans}/${nt.scanMax} — 내일 길 · 남겨진 물자 · 잡음` : '오늘 밤은 더 잡히는 게 없다', nt.scans < nt.scanMax ? [cmd('주파수 돌리기', 'scan')] : []);
       if (canTalk) { const TN = { leblanc: '돌아가면', before: '봉쇄 전', tomorrow: '내일', fear: '무서운 것', lean: '말없이 기대기' }; T('밤 이야기', '하룻밤 한 번 — 꺼내는 건 나, 대답은 둘의 몫', Object.entries(TN).map(([k, l]) => cmd(l, { type: 'talk', topic: k }))); }
     }
-    if (zid === 'dorm' && v.me.craft && v.me.craft.some((c) => c.ok)) T('손질', '천 2 → 붕대 · 천 1(또는 공구 가방)로 무기 고치기', v.me.craft.filter((c) => c.ok).map((c) => cmd(c.id === 'bandage' ? '붕대 만들기' : '무기 손질', { type: 'craft', id: c.id })));
+    if (zid === 'dorm' && v.me.craft && v.me.craft.some((c) => c.ok)) T('작업대', '낮에 주운 재료로 만든다', v.me.craft.filter((c) => c.ok).map((c) => cmd(CRAFT_LABEL[c.id] || c.id, { type: 'craft', id: c.id })));
+    if (v.me.raid && !v.me.raid.done && NIGHT_SPOT_TEXT[zid]) { const sp = NIGHT_SPOT_TEXT[zid]; T(`${sp.name} · 밤에만`, v.me.raid.lit ? sp.desc : '불빛이 있어야 들어간다', v.me.raid.lit && !v.me.raid.z ? [cmd('뒤지기', 'raid')] : []); }
     if (zid === 'dorm' && v.role === 'ren') T('전기포트', v.me.coffeeReady ? '물 1 · 커피 가루 1 → 두 잔' : '커피 가루가 없다', [cmd('커피를 내린다', 'coffee')]);
     if (zid === 'dorm' && v.zone.table && v.zone.table.length) {
       const tb = v.zone.table, full = tb.filter((x) => x.full), hot = tb.filter((x) => x.hot).length;
@@ -1366,7 +1369,11 @@ const ui = {
     }
     if (z === 'eaves' || z === 'dorm') { P(2); row({ type: 'knock' }, '창 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '창을 두 번 두드리기', '똑, 똑'); }
     if (z === 'dorm' && m.night && m.night.scans < m.night.scanMax) P(1), row({ type: 'scan' }, '수신기 주파수 돌리기', `내일 길 · 남겨진 물자 · ${m.night.scans}/${m.night.scanMax}`);
-    if (z === 'dorm' && m.craft) for (const c of m.craft) if (c.ok) P(2), row({ type: 'craft', id: c.id }, c.id === 'bandage' ? '천으로 붕대 만들기' : '무기 손질', c.id === 'bandage' ? '천 2' : '천 1 또는 공구 가방');
+    if (z === 'dorm' && m.craft) for (const c of m.craft) {
+      const need = c.id === 'mend' ? '천 1 또는 공구 가방' : c.need.map((x) => `${iname(x.k)} ${x.have}/${x.n}`).join(' · ') + (c.night ? ' · 밤에만' : '');
+      raw(`<button class="li${c.ok ? '' : ' off'}" ${c.ok ? `data-cmd='${esc(JSON.stringify({ type: 'craft', id: c.id }))}'` : 'disabled'}><span>${esc(CRAFT_LABEL[c.id] || c.id)}</span><span class="dim">${esc(need)} · ${esc(CRAFT_DESC[c.id] || '')}</span></button>`, c.ok && night ? 1 : 2);
+    }
+    if (m.raid && !m.raid.done) { const sp = NIGHT_SPOT_TEXT[z]; P(m.raid.lit && !m.raid.z ? 1 : 2); raw(`<button class="li${m.raid.lit && !m.raid.z ? '' : ' off'}" ${m.raid.lit && !m.raid.z ? `data-cmd='${esc(JSON.stringify({ type: 'raid' }))}'` : 'disabled'}><span>${esc(sp.name)} 뒤지기 · 밤에만</span><span class="dim">${esc(!m.raid.lit ? '불빛(휴대 조명 · 횃불)이 있어야 들어간다' : m.raid.z ? '그것부터 처리해야 한다' : sp.desc + ' · 뭔가 깰 수 있다')}</span></button>`, m.raid.lit && !m.raid.z ? 1 : 2); }
     if (z === 'dorm' && v.role === 'ren' && m.coffeeReady) P(2), row({ type: 'coffee' }, '커피를 내린다', '전기포트 · 물 1 · 커피 가루 1 · 두 잔');
     if ((z === 'roof' || z === 'dorm') && (night || (v.me.beacon && v.me.beacon.on))) { const on = !!(v.me.beacon && v.me.beacon.on); P(night && partnerOut && !on ? 1 : 2); row({ type: 'beacon', on: !on }, on ? '검문대 비상등 끄기' : '검문대 비상등 켜기', on ? `${Math.round(v.t - v.me.beacon.since)}분째 켜져 있다` : '밤길이 보인다 · 좀비도 끌린다'); }
     if (z === 'roof' || z === 'dorm') { P(2); row({ type: 'knock' }, '옥상 문 두드리기', '소리가 난다'); P(2); row({ type: 'knock', n: 2 }, '옥상 문을 두 번 두드리기', '똑, 똑'); }
@@ -1407,6 +1414,7 @@ const ui = {
       if (it.dur != null) desc = `${desc} · 남은 ${it.dur}번`;
       if (it.kind === 'jug') desc = `물 ${it.left}/${v.cfg.jugCap}${it.left >= v.cfg.heavy ? ' · 무거움' : ''} · 가방 2칸`;
       if (it.hid) desc = '(내가 숨겨 둔 것) ' + desc;
+      if (it.eq) desc = `${it.kind === 'blanket' ? '두르고 있다' : '손에 들고 있다'} · 칸 안 씀 · ${desc}`;
       const open = this.sel === it.id;
       let acts = '';
       if (open) {

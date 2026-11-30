@@ -80,7 +80,24 @@ export const CFG = {
   POCKETS: [['battery', 'light', 'ties'], ['food', 'can', 'choco'], ['choco', 'painkiller', 'coffee'], ['choco', 'cloth', 'hotpack'], ['bandage', 'kit', 'painkiller', 'suppressant'], ['hotpack', 'painkiller', 'blanket'], ['food', 'water', 'can', 'choco'], ['battery', 'water', 'hotpack', 'coffee']],
   // 밤에 할 일: 수신기 주파수 돌리기(하룻밤 3번) · 손질(천 2 → 붕대, 무기 고치기) · 밤 이야기
   SCAN_DUR: 8, SCAN_MAX: 3,
-  CRAFT: { bandage: { need: { cloth: 2 }, dur: 6 }, mend: { need: { cloth: 1 }, dur: 8 } },
+  // 숙직실 작업대: 낮에 주운 재료로 만든다
+  CRAFT: {
+    bandage:   { need: { cloth: 2 }, dur: 6 },
+    mend:      { need: { cloth: 1 }, dur: 8 },
+    trap:      { need: { scrap: 2 }, dur: 6 },               // 소음 덫: 놓아두면 10분 뒤 울려 옆 구역 것까지 끌어와 묶어 둔다
+    spikes:    { need: { plank: 1, scrap: 1 }, dur: 10 },    // 가시 판자: 옥상 문이 긁힐 때 절반만 닳는다(한 번 설치)
+    meltwater: { need: { fuel: 1 }, dur: 12, night: true },  // 눈 녹인 물: 땔감 1 → 비축 물 2 (밤에만, 보일러 옆)
+    torch:     { need: { cloth: 1, fuel: 1 }, dur: 4 },      // 횃불: 조명 대신 — 아침이면 다 탄다
+  },
+  TRAP_DELAY: 10, TRAP_STUN: 30,
+  // 밤에만 열리는 곳: 불빛이 있어야 들어간다. 하룻밤 한 번 · 귀한 것이 나오지만 뭔가 깰 수 있다
+  NIGHT_SPOTS: {
+    pharmacy:    { loot: ['suppressant', 'kit', 'reagent', 'syringe', 'painkiller', 'alcohol'] },
+    worksite:    { loot: ['fuel', 'fuel', 'scrap', 'tool', 'bat', 'battery'] },
+    school:      { loot: ['can', 'can', 'food', 'water', 'choco', 'fuel'] },
+    residential: { loot: ['battery', 'blanket', 'hotpack', 'fuel', 'light', 'knife'] },
+  },
+  RAID_DUR: 4, RAID_N: 3, RAID_WAKE: 0.4,
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -102,7 +119,7 @@ export const CFG = {
   DUR: {
     move: 2, retreat: 0.5, search: 3, searchDark: 4.5, pick: 0.3, give: 0.2, sill: 0.3, stash: 0.3,
     drop: 0.1, inspect: 1, sign: 2, lock: 1, unlock: 0.5, diagnose: 1, inject: 1, bandage: 1,
-    scan: 8, craft: 6, eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, flare: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
+    scan: 8, craft: 6, setTrap: 0.5, eat: 0.5, drink: 0.3, sip: 0.3, warm: 0.3, snack: 0.2, openCan: 0.8, flare: 0.3, fixRadio: 1, note: 1, fight: 1, push: 0.5, sleeve: 0.2, showWound: 0.3, pipe: 1.5, scout: 1.5, board: 0.5, hide: 0.5, shareMap: 1, answerSos: 1, reinforce: 3, medicate: 0.3,
   },
   COST: { move: 3, search: 4, fight: 15, push: 6, guard: 4, cover: 5, contest: 8, sign: 1, inspect: 1, retreat: 2 },
   APPROACH: 2, WARN: 1, STUN: 2,          // 좀비: 접근 2분 → 달려듦 예고 1분(실제 6초)
@@ -171,7 +188,7 @@ const busSlow = (t) => { for (const b of CFG.BUSES) { const a = tAt(b.day, 4.5),
 export const msPerMin = (t, s) => (t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
 const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t, s);
-const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5 };
+const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5, scrap: 0.5 };
 const FAR = new Set(['checkpoint-market', 'checkpoint-pump']);
 export const isFar = (a, b) => FAR.has([a, b].sort().join('-'));
 const HELPABLE = new Set(['search', 'fill', 'fixRadio', 'build', 'brew']);
@@ -335,10 +352,12 @@ const MEMORABLE = new Set(['meal', 'care', 'lean', 'built', 'emote', 'bite', 'in
 const LOUD = new Set(['shout', 'bite', 'fight', 'zDown', 'knock', 'knock2', 'inspectFail', 'zEnterDorm', 'doorScratch', 'graze', 'doorBreak', 'doorShove']);
 
 // ── 물건 ───────────────────────────────────────────────────
+// 불빛: 휴대 조명이나 횃불
+const hasLight = (s, r) => !!(hasKind(s, r, 'light') || hasKind(s, r, 'torch'));
 export const ITEM_USE = {
   kit: 'diagnose', suppressant: 'inject', bandage: 'bandage', food: 'eat', water: 'drink', jug: 'drink',
   radio_broken: 'fixRadio', battery: 'fixRadio', painkiller: 'medicate', thermos: 'sip',
-  hotpack: 'warm', choco: 'snack', can: 'openCan', flare: 'flare',
+  hotpack: 'warm', choco: 'snack', can: 'openCan', flare: 'flare', trap: 'setTrap',
 };
 
 // ── 난수 (상태 안에 저장) ─────────────────────────────────────
@@ -633,6 +652,8 @@ function craftReady(s, r, id) {
   const pool = [...bagOf(s, r), ...dormStock(s)];
   if (id === 'mend' && !mendable(s, r)) return false;
   if (id === 'mend' && hasKind(s, r, 'tool')) return true;
+  if (B.night && isDay(s.t)) return false;
+  if (id === 'spikes' && s.base.spikes) return false;
   return Object.entries(B.need).every(([k, n]) => pool.filter((i) => i.kind === k).length >= n);
 }
 const TALKS = ['leblanc', 'before', 'tomorrow', 'fear', 'lean'];
@@ -942,6 +963,15 @@ function fire(s, ev) {
       if (gift) { delete s.items[gift.id]; feat(s, 'stranger', { item: gift.kind }); }
       break;
     }
+    case 'trapRing': {
+      const tz = ev.data.zone; let pulled = 0;
+      for (const n of ZONES[tz].exits) { const zz = zombieIn(s, n); if (zz && !zz.of && ZONES[n].outside && n !== 'roof' && !zombieIn(s, tz)) { zz.zone = tz; pulled++; } }
+      const here = zombieIn(s, tz);
+      if (here && !here.of) { here.st = 'stun'; here.until = s.t + CFG.TRAP_STUN; }
+      addNoise(s, tz, 1);
+      for (const r of ROLES) { const p = s.players[r]; if (p.dead || p.boarded) continue; if (p.zone === tz || ZONES[tz].exits.includes(p.zone)) log(s, r, 'hear', 'trapRing', { zone: tz, caught: !!here, here: p.zone === tz }); }
+      break;
+    }
     case 'manTurn': {
       // 계단참에 들인 관리인이 새벽에 전환된다 — 옥상 쪽에서 철문을 긁기 시작한다
       spawnZombie(s, 'roof', { force: true, ty: 'walker' });
@@ -1063,14 +1093,14 @@ function addNoise(s, z, n) { if (ZONES[z].outside) s.noise[z] = (s.noise[z] || 0
 export const searchNoise = (z, n) => (z === 'market' ? 1 : 0.5) * (1 + CFG.SEARCH_PUSH * (n - 1));
 // 구역마다 잘 나오는 것이 다르다: [흔한 것, 드문 것, 귀한 것]
 export const DEEP_LOOT = {
-  market:     [['food', 'water', 'cloth', 'food'], ['can', 'choco', 'hotpack', 'battery'], ['coffee', 'blanket', 'tool']],
+  market:     [['food', 'water', 'cloth', 'food'], ['can', 'choco', 'hotpack', 'battery', 'scrap'], ['coffee', 'blanket', 'tool']],
   pharmacy:   [['reagent', 'syringe', 'alcohol'], ['painkiller', 'bandage', 'reagent'], ['suppressant', 'kit']],
-  pump:       [['water', 'plank', 'cloth'], ['tool', 'plank', 'hotpack'], ['jug', 'blanket']],
+  pump:       [['water', 'plank', 'cloth', 'scrap'], ['tool', 'plank', 'hotpack'], ['jug', 'blanket', 'fuel']],
   checkpoint: [['bandage', 'plank'], ['food', 'hotpack', 'choco'], ['kit', 'can']],
   eaves:      [['plank', 'cloth'], ['hotpack', 'plank'], ['blanket']],
-  residential:[['food', 'cloth', 'water'], ['can', 'hotpack', 'painkiller', 'choco'], ['blanket', 'coffee', 'kit']],
-  school:     [['water', 'food', 'bandage'], ['choco', 'battery', 'kit', 'cloth'], ['jug', 'flare', 'extinguisher']],
-  worksite:   [['plank', 'cloth', 'plank'], ['tool', 'ties', 'battery'], ['flare', 'pipe', 'tool']],
+  residential:[['food', 'cloth', 'water'], ['can', 'hotpack', 'painkiller', 'choco', 'fuel'], ['blanket', 'coffee', 'kit']],
+  school:     [['water', 'food', 'bandage'], ['choco', 'battery', 'kit', 'cloth', 'scrap'], ['jug', 'flare', 'extinguisher']],
+  worksite:   [['plank', 'scrap', 'scrap', 'cloth'], ['tool', 'fuel', 'ties', 'battery'], ['flare', 'pipe', 'fuel']],
   roof:       [['plank'], ['tool', 'plank'], ['battery']],
 };
 const RARE_NAME = ['common', 'uncommon', 'rare'];
@@ -1226,7 +1256,7 @@ function stepZombie(s, z) {
         return;
       }
       if (bracers.length === 1) { emit(s, 'doorHeld', null, 'dorm', { hp: Math.round(d.hp) }); return; }
-      d.hp = Math.max(0, d.hp - CFG.DOOR_SCRATCH);
+      d.hp = Math.max(0, d.hp - CFG.DOOR_SCRATCH * (s.base.spikes ? 0.5 : 1));
       emit(s, 'doorScratch', null, 'dorm', { hp: Math.round(d.hp) });
       if (d.hp <= 0) {
         // 문이 부서졌다 — 걸쇠는 더 이상 걸리지 않는다
@@ -1312,7 +1342,7 @@ export function fightWin(s, r, z) {
   if (lostOf(p).includes('larm')) w -= CFG.LARM_FIGHT;
   if (o.zone === p.zone && !o.dead && o.task && o.task.kind === 'fight') w += CFG.FIGHT_PAIR;
   if (p.stamina < 30) w -= CFG.LOWSTAM;
-  if (!isDay(s.t) && ZONES[p.zone].outside && !hasKind(s, r, 'light')) w -= CFG.FIGHT_DARK;
+  if (!isDay(s.t) && ZONES[p.zone].outside && !hasLight(s, r)) w -= CFG.FIGHT_DARK;
   return Math.max(0.1, Math.min(0.95, w));
 }
 // 물리거나 할퀴인다
@@ -1406,7 +1436,7 @@ function complete(s, r, t) {
           log(s, r, 'self', 'underHome.self', {});
           if (p.bite) s.flags['bypass_' + r] = true;
         } else {
-          const lit = hasKind(s, r, 'light');
+          const lit = hasLight(s, r);
           if (rng(s) < CFG.UNDER_DARK[lit ? 1 : 0]) { emit(s, 'underDark', r, to, { lit }); spawnZombie(s, to, { force: true }); const zz = zombieIn(s, to); if (zz) { zz.st = 'approach'; zz.until = s.t + rt(s, 2000); } }
           const ck = 'underCache_' + dayOf(s.t) + '_' + to;
           if (!s.flags[ck]) { s.flags[ck] = true; const pool = ['suppressant', 'kit', 'battery', 'bat']; const kind = pool[Math.floor(rng(s) * pool.length)]; addItem(s, kind, { zone: to }, CFG.WEAPONS[kind] ? { data: { dur: CFG.WEAPONS[kind].dur } } : {}); log(s, r, 'self', 'underCache.self', { item: kind }); }
@@ -1470,7 +1500,7 @@ function complete(s, r, t) {
     }
     case 'pick':
       if (it && itemReachable(s, r, it) && !it.loc.bag) {
-        if (bagLoad(s, r) + sizeOf(it) > CFG.CAP) { log(s, r, 'self', 'bagFull.self', { item: it.kind }); break; }
+        if (loadWith(s, r, it) > CFG.CAP) { log(s, r, 'self', 'bagFull.self', { item: it.kind }); break; }
         const wasSill = it.loc.sill, wasBox = it.loc.box;
         it.loc = { bag: r };
         emit(s, wasSill ? 'sillTake' : 'pick', r, p.zone, { item: it.kind, box: !!wasBox });
@@ -1487,7 +1517,7 @@ function complete(s, r, t) {
       break;
     case 'give':
       if (it && it.loc.bag === r && o.zone === p.zone) {
-        if (bagLoad(s, o.role) + sizeOf(it) > CFG.CAP) { log(s, r, 'self', 'theirBagFull.self', { item: it.kind, to: o.role }); break; }
+        if (loadWith(s, o.role, it) > CFG.CAP) { log(s, r, 'self', 'theirBagFull.self', { item: it.kind, to: o.role }); break; }
         it.loc = { bag: o.role };
         s.lastGive = { from: r, to: o.role, item: it.kind, t: s.t };
         if (it.kind === 'key' || it.kind === 'result') { s.flags = s.flags || {}; s.flags['gave_' + it.kind + '_' + r] = true; }
@@ -1567,7 +1597,11 @@ function complete(s, r, t) {
       const id = t.data.id;
       if (p.zone !== 'dorm' || !craftReady(s, r, id)) { log(s, r, 'self', 'buildFail.self', {}); return; }
       const pool = [...bagOf(s, r), ...dormStock(s)];
-      if (id === 'bandage') { for (let i = 0; i < 2; i++) { const c = pool.filter((x) => x.kind === 'cloth')[0]; delete s.items[c.id]; pool.splice(pool.indexOf(c), 1); } addItem(s, 'bandage', bagLoad(s, r) + 1 <= CFG.CAP ? { bag: r } : { box: true }); }
+      const take = () => { for (const [k, n] of Object.entries(CFG.CRAFT[id].need)) for (let i = 0; i < n; i++) { const c = pool.find((x) => x.kind === k); delete s.items[c.id]; pool.splice(pool.indexOf(c), 1); } };
+      if (id === 'trap' || id === 'torch') { take(); addItem(s, id, bagLoad(s, r) + 1 <= CFG.CAP ? { bag: r } : { box: true }); }
+      else if (id === 'spikes') { take(); s.base.spikes = true; }
+      else if (id === 'meltwater') { take(); addItem(s, 'water', { box: true }); addItem(s, 'water', { box: true }); }
+      else if (id === 'bandage') { for (let i = 0; i < 2; i++) { const c = pool.filter((x) => x.kind === 'cloth')[0]; delete s.items[c.id]; pool.splice(pool.indexOf(c), 1); } addItem(s, 'bandage', bagLoad(s, r) + 1 <= CFG.CAP ? { bag: r } : { box: true }); }
       else { const w = mendable(s, r); if (!hasKind(s, r, 'tool')) { const c = pool.find((x) => x.kind === 'cloth'); delete s.items[c.id]; } w.data.dur = CFG.WEAPONS[w.kind].dur; }
       emit(s, 'craftDone', r, p.zone, { id });
       break;
@@ -1674,6 +1708,25 @@ function complete(s, r, t) {
       if (bagLoad(s, r) > CFG.CAP) { made.loc = { zone: p.zone }; made.found = true; }
       emit(s, 'brewDone', r, p.zone, { item: t.data.id });
       feat(s, 'brew', { who: r, item: t.data.id });
+      break;
+    }
+    case 'setTrap': {
+      // 소음 덫: 이 자리에 놓는다. 조금 뒤 깡통이 울리면 이 자리와 옆 구역의 것이 끌려와 줄에 엉킨다
+      if (!it || it.loc.bag !== r) return;
+      delete s.items[it.id];
+      s.sched.push({ t: s.t + CFG.TRAP_DELAY, kind: 'trapRing', data: { zone: p.zone, by: r }, done: false });
+      log(s, r, 'self', 'trapSet.self', { zone: p.zone });
+      break;
+    }
+    case 'raid': {
+      const z = p.zone, sp = CFG.NIGHT_SPOTS[z];
+      if (!sp) return;
+      s.raids = s.raids || {}; s.raids[nightKey(s) + ':' + z] = true;
+      const got = [];
+      for (let i = 0; i < CFG.RAID_N; i++) { const k = pickOne(s, sp.loot); addItem(s, k, { zone: z }, CFG.WEAPONS[k] ? { data: { dur: CFG.WEAPONS[k].dur } } : {}); got.push(k); }
+      addNoise(s, z, 1.5);
+      log(s, r, 'self', 'raid.self', { zone: z, items: got });
+      if (rng(s) < CFG.RAID_WAKE && !zombieIn(s, z)) { spawnZombie(s, z, { force: true, ty: 'walker' }); log(s, r, 'self', 'raidWake.self', { zone: z }); }
       break;
     }
     case 'flare': {
@@ -1921,7 +1974,7 @@ export function applyCommand(s, r, cmd, now) {
       const base = far ? CFG.ROUTE_DUR[dest][route] : retreat ? CFG.DUR.retreat : (CFG.LINK_DUR[[p.zone, to].sort().join('-')] || CFG.DUR.move);
       const heavy = isHeavy(s, r) && !(p.carryHelp && s.players[p.carryHelp].zone === p.zone);
       // 밤에 검문대로 돌아오는 어두운 길: 손전등도 비상등도 없으면 더듬어 찾는다
-      const darkRet = far && to === 'checkpoint' && !retreat && !isDay(s.t) && !hasKind(s, r, 'light') && !(s.beacon && s.beacon.on);
+      const darkRet = far && to === 'checkpoint' && !retreat && !isDay(s.t) && !hasLight(s, r) && !(s.beacon && s.beacon.on);
       const dur = base * (p.supporting ? 1.5 : 1) * (heavy ? CFG.HEAVY_MULT : 1) * (darkRet ? CFG.DARK_RETURN : 1) * (crawl ? 2.5 : 1);
       if (crawl) log(s, r, 'self', 'crawl.self', {});
       if (darkRet) p.cold = Math.min(100, (p.cold || 0) + CFG.DARK_COLD);
@@ -1935,7 +1988,7 @@ export function applyCommand(s, r, cmd, now) {
     }
     case 'search': {
       if (!selfMobile(p)) return ERR('immobile');
-      const dark = ZONES[p.zone].outside && !isDay(s.t) && !hasKind(s, r, 'light');
+      const dark = ZONES[p.zone].outside && !isDay(s.t) && !hasLight(s, r);
       spend(p, CFG.COST.search);
       startTask(s, r, 'search', dark ? CFG.DUR.searchDark : CFG.DUR.search);
       emit(s, 'search', r, p.zone, {});
@@ -1954,7 +2007,7 @@ export function applyCommand(s, r, cmd, now) {
         emit(s, 'tug', r, p.zone, { item: it.kind });
         return OK;
       }
-      if (bagLoad(s, r) + sizeOf(it) > CFG.CAP) return ERR('bagFull');
+      if (loadWith(s, r, it) > CFG.CAP) return ERR('bagFull');
       startTask(s, r, 'pick', CFG.DUR.pick, { item: it.id });
       return OK;
     }
@@ -1964,7 +2017,7 @@ export function applyCommand(s, r, cmd, now) {
       if (cmd.type === 'stash' && p.zone !== 'dorm') return ERR('noBox');
       if (cmd.type === 'sill' && (!ZONES[p.zone].sill || s.base.boards)) return ERR('noSill');
       if (cmd.type === 'give' && o.zone !== p.zone) return ERR('notHere');
-      if (cmd.type === 'give' && bagLoad(s, o.role) + sizeOf(it) > CFG.CAP) return ERR('theirBagFull');
+      if (cmd.type === 'give' && loadWith(s, o.role, it) > CFG.CAP) return ERR('theirBagFull');
       startTask(s, r, cmd.type, CFG.DUR[cmd.type], { item: it.id });
       return OK;
     }
@@ -1973,6 +2026,7 @@ export function applyCommand(s, r, cmd, now) {
       if (!it || it.loc.bag !== r) return ERR('notInBag');
       const kind = ITEM_USE[it.kind];
       if (!kind) return ERR('cantUse');
+      if (kind === 'setTrap' && (!ZONES[p.zone].outside || p.zone === 'roof')) return ERR('notHere');
       if (kind === 'fixRadio') {
         if (!(hasKind(s, r, 'radio_broken') || hasKind(s, r, 'radio')) || !hasKind(s, r, 'battery')) return ERR('needBoth');
       }
@@ -2054,8 +2108,7 @@ export function applyCommand(s, r, cmd, now) {
       if (o.zone !== p.zone || !o.task || !TAKEOVER.has(o.task.kind)) return ERR('cantHelp');
       const ot = o.task;
       const need = ot.kind === 'fill' ? [s.items[ot.data.item]] : ot.kind === 'fixRadio' ? [hasKind(s, o.role, 'radio_broken'), hasKind(s, o.role, 'battery')] : [];
-      const add = need.filter(Boolean).reduce((n, i) => n + sizeOf(i), 0);
-      if (bagLoad(s, r) + add > CFG.CAP) return ERR('bagFull');
+      if (loadWith(s, r, ...need) > CFG.CAP) return ERR('bagFull');
       for (const i of need) if (i) i.loc = { bag: r };
       if (o.carryHelp) { s.players[o.carryHelp].carrying = null; o.carryHelp = null; }
       startTask(s, r, ot.kind, ot.dur, ot.data);
@@ -2288,6 +2341,16 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'scan', r, p.zone, { start: true });
       return OK;
     }
+    case 'raid': {
+      const sp = CFG.NIGHT_SPOTS[p.zone];
+      if (!sp) return ERR('notHere');
+      if (isDay(s.t)) return ERR('notNight');
+      if ((s.raids || {})[nightKey(s) + ':' + p.zone]) return ERR('raided');
+      if (!hasLight(s, r)) return ERR('raidDark');
+      if (zombieIn(s, p.zone)) return ERR('zHere');
+      startTask(s, r, 'raid', CFG.RAID_DUR);
+      return OK;
+    }
     case 'craft': {
       if (p.zone !== 'dorm') return ERR('notHere');
       if (!craftReady(s, r, cmd.id)) return ERR('noMaterial');
@@ -2334,7 +2397,7 @@ export function applyCommand(s, r, cmd, now) {
       if (cmd.a === 'pour') {
         let th = bagOf(s, r).find((i) => i.kind === 'thermos' && !i.data.full) || dormStock(s).find((i) => i.kind === 'thermos' && !i.data.full);
         if (!th) return ERR('noThermos');
-        if (!th.loc.bag) { if (bagLoad(s, r) + sizeOf(th) > CFG.CAP) return ERR('bagFull'); th.loc = { bag: r }; }
+        if (!th.loc.bag) { if (loadWith(s, r, th) > CFG.CAP) return ERR('bagFull'); th.loc = { bag: r }; }
         const hot = hotNow(s, it);
         th.data = { full: true, hotUntil: hot ? s.t + CFG.THERMOS_HOT : s.t, by: it.data.by, brew: it.data.brew, slot: it.data.slot };
         it.data.full = false;
@@ -2963,7 +3026,15 @@ function kill(s, r, cause) {
 }
 const jugOf = (s, r) => bagOf(s, r).find((i) => i.kind === 'jug');
 export const isHeavy = (s, r) => { const j = jugOf(s, r); return !!(j && (j.data.left >= CFG.HEAVY || (j.data.left > 0 && armLost(s.players[r])))); };
-export const bagLoad = (s, r) => bagOf(s, r).reduce((n, i) => n + sizeOf(i), 0);
+// 장착: 두른 담요 하나 · 손에 든 무기 하나는 가방 칸을 차지하지 않는다
+export const equipped = (items) => {
+  const ids = new Set(); const bl = items.find((i) => i.kind === 'blanket'); if (bl) ids.add(bl.id);
+  let w = null; for (const i of items) if (CFG.WEAPONS[i.kind] && (!w || sizeOf(i) > sizeOf(w))) w = i;
+  if (w) ids.add(w.id); return ids;
+};
+const loadOf = (items) => { const eq = equipped(items); return items.reduce((n, i) => n + (eq.has(i.id) ? 0 : sizeOf(i)), 0); };
+export const bagLoad = (s, r) => loadOf(bagOf(s, r));
+const loadWith = (s, r, ...add) => loadOf([...bagOf(s, r), ...add.filter(Boolean)]);
 
 // ── 아침 점검 ───────────────────────────────────────────────
 function dormStock(s) {
@@ -3033,6 +3104,8 @@ function resolveRation(s) {
   mo.ration = null;
 }
 function morning(s) {
+  // 횃불은 하룻밤용: 아침이면 다 타 버린다
+  for (const it of Object.values(s.items)) if (it.kind === 'torch') { if (it.loc.bag) log(s, it.loc.bag, 'self', 'torchOut.self', {}); delete s.items[it.id]; }
   const day = dayOf(s.t);
   const rep = {};
   const eat = [];
@@ -3226,7 +3299,7 @@ export function viewFor(s, r, sinceLog = 0) {
     passed: p.passed, signed: p.signed, task: taskView(p.task), stance: p.stance, autoGuard: p.autoGuard,
     bite, sleeveDown: p.sleeveDown, restricted: p.restricted, exhausted: p.exhausted, down: p.down,
     blocking: p.blocking, supporting: p.supporting, supportedBy: p.supportedBy, asleep: p.asleep,
-    bag: bagOf(s, r).map((i) => itemView(s, i, r)), mobile: selfMobile(p) || (p.exhausted && !p.restricted && !p.down && legsLost(p) < 2), crawl: !selfMobile(p) && p.exhausted && !p.restricted && !p.down, multi: mult(p),
+    bag: (() => { const b = bagOf(s, r), eq = equipped(b); return b.map((i) => ({ ...itemView(s, i, r), eq: eq.has(i.id) || undefined })); })(), mobile: selfMobile(p) || (p.exhausted && !p.restricted && !p.down && legsLost(p) < 2), crawl: !selfMobile(p) && p.exhausted && !p.restricted && !p.down, multi: mult(p),
     searched: p.searches[p.zone] || 0, listened: p.listened, pipe: p.pipe, skipVote: p.skipVote,
     status: statusOf(s, p), turned: !!p.turned, lastScene: null,
     canLast: !!(p.bite && p.bite.stage >= 1 && !p.bite.suppressed),
@@ -3245,7 +3318,8 @@ export function viewFor(s, r, sinceLog = 0) {
       journal: p.journal || [],
       night: p.zone === 'dorm' && !isDay(s.t) ? { scans: (s.scans || {})[nightKey(s)] || 0, scanMax: CFG.SCAN_MAX, talked: !!(s.talked || {})[nightKey(s)] } : null,
       talk: s.talk && s.t < s.talk.until && p.zone === 'dorm' ? { topic: s.talk.topic, mine: s.talk.by === r } : null,
-      craft: p.zone === 'dorm' ? Object.keys(CFG.CRAFT).map((id) => ({ id, ok: craftReady(s, r, id) })) : null,
+      craft: p.zone === 'dorm' ? (() => { const pool = [...bagOf(s, r), ...dormStock(s)]; return Object.keys(CFG.CRAFT).filter((id) => id !== 'mend' || mendable(s, r)).filter((id) => id !== 'spikes' || !s.base.spikes).map((id) => ({ id, ok: craftReady(s, r, id), night: !!CFG.CRAFT[id].night, need: Object.entries(CFG.CRAFT[id].need).map(([k, n]) => ({ k, n, have: pool.filter((i) => i.kind === k).length })) })); })() : null,
+      raid: CFG.NIGHT_SPOTS[p.zone] && !isDay(s.t) ? { done: !!(s.raids || {})[nightKey(s) + ':' + p.zone], lit: hasLight(s, r), z: !!zombieIn(s, p.zone) } : null,
       routesNext: s.routesNext && s.routesNext.day === nextMorning(s) && ((s.logs[r] || []).some((l) => l.key === 'scanRoute.self' && l.t >= s.t - 720) || false) ? { main: s.routesNext.main, alley: s.routesNext.alley } : null,
       beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
       penTurn: s.penTurn && (s.penTurn.from === r || s.penTurn.to === r) ? { mine: s.penTurn.from === r, left: Math.max(0, s.penTurn.until - s.t), canWrite: s.penTurn.to === r && !p.signed && !!p.passed } : null,
