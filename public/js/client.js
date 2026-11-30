@@ -1560,7 +1560,6 @@ const ui = {
         const cur = this.pick[role] || 'light';
         body = `<div class="pg pick"><p class="pt">${lines(PROLOGUE.arrive)}</p><div class="sh">${esc(PROLOGUE.pickTitle)}</div>
           <div class="list">${Object.entries(PROLOGUE.picks).map(([k, t]) => `<button class="li${cur === k ? ' sel' : ''}" data-ppick="${k}"><span>${esc(t.split(' — ')[0])}</span><span class="dim">${esc(t.split(' — ')[1] || '')}</span></button>`).join('')}</div>
-          <div class="sh">${esc(PROLOGUE.lineLabel)}</div><input id="firstLine" maxlength="80" autocomplete="off" placeholder="예: 들어가자. 여긴 춥다.">
           <button class="btn inv go" data-act="ready">${esc(PROLOGUE.go)}</button></div>${nav}`;
       }
     }
@@ -1568,8 +1567,6 @@ const ui = {
     const cv = $('#pcv');
     if (cv && !cv.dataset.drawn) { cv.getContext('2d').drawImage(background(cv.dataset.zone || 'roof'), 0, 0); cv.dataset.drawn = '1'; }
     const pro = $('#prologue'); if (pro) pro.classList.toggle('is-cine', !!$('#prologueBody .cinep'));
-    const inp = $('#firstLine');
-    if (inp && document.activeElement !== inp && inp.value !== (this.line[role] || '')) inp.value = this.line[role] || '';
   },
   renderMorning(v) {
     const mo = v.morning; if (!mo) return;
@@ -1784,7 +1781,7 @@ document.addEventListener('click', (e) => {
   if (d.mz) { ui.markZone = d.mz; ui.prev.sheetBody = null; ui.renderSheet(ui.view()); return; }
   if (d.pg) { ui.page[ui.role] = Math.max(0, (ui.page[ui.role] || 0) + +d.pg); ui.refresh(); return; }
   if (d.ppick) { ui.pick[ui.role] = d.ppick; ui.refresh(); return; }
-  if (d.act === 'ready') { const i = $('#firstLine'); ui.send({ type: 'ready', pick: ui.pick[ui.role] || 'light', line: i ? i.value : ui.line[ui.role] || '' }); return; }
+  if (d.act === 'ready') { ui.send({ type: 'ready', pick: ui.pick[ui.role] || 'light' }); return; }
   if (d.role) { ui.role = d.role; ui.prev = {}; ui.logScrolled = false; ui.refresh(); return; }
   if (d.move) {
     const v = ui.view(); const ex = v && v.zone.exits.find((e) => e.to === d.move);
@@ -1885,7 +1882,6 @@ document.addEventListener('submit', (e) => {
   sync();
 }
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'firstLine') ui.line[ui.role] = e.target.value;
   if (e.target.id === 'diaryLine') ui.dline[ui.role] = e.target.value;
   if (e.target.id === 'say') {
     const on = e.target.value.length > 0;
