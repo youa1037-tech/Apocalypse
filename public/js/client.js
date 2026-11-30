@@ -1466,7 +1466,8 @@ const ui = {
     const foot = `<div class="sh">일기 쓰기 · 나만 본다</div>
       <form id="journalForm" class="jform"><textarea id="journalIn" maxlength="${CFG.JOURNAL_MAX}" rows="2" placeholder="지금 드는 생각을 적는다. 시간은 흐르지 않고, ${esc(NAMES[v.partner.role])}는 보지 못한다."></textarea><button class="btn inv">적기</button></form>`;
     const jHtml = `<div class="sh">내 일기</div>${jr.length ? `<div class="jlist">${jr.map((e) => `<div class="je"><time>${e.day}일 ${clock(e.t)} · ${esc(zname(e.zone))}</time><p>${esc(e.text)}</p></div>`).join('')}</div>` : '<p class="dim">아직 적은 게 없다. 아래 칸에 쓰면 결산 때 비밀 시트와 함께 펼칠 수 있다.</p>'}`;
-    return { foot, top: `${jHtml}<div class="sh">생존일지</div>${diary}${arch}<div class="sh">기록</div><ul class="log">${v.log.map((e) => `<li class="k-${e.k}"><span class="lt">${clock(e.t)}</span><span class="lk">${tag[e.k] || ''}</span><span>${esc(fmt(e.key, e.a, v.role))}</span></li>`).join('')}</ul>` };
+    const bk = `<div class="row wrap" style="margin-top:8px"><button class="btn sm" data-act="logSave">기록 백업 (.txt)</button><button class="btn sm" data-act="logCopy">전부 복사</button></div>`;
+    return { foot: foot + bk, top: `${jHtml}<div class="sh">생존일지</div>${diary}${arch}<div class="sh">기록</div><ul class="log">${v.log.map((e) => `<li class="k-${e.k}"><span class="lt">${clock(e.t)}</span><span class="lk">${tag[e.k] || ''}</span><span>${esc(fmt(e.key, e.a, v.role))}</span></li>`).join('')}</ul>` };
   },
   sheet_map(v) {
     const p = v.partner, me = v.me;
@@ -1677,7 +1678,7 @@ const ui = {
       html = `<div class="stp">STEP 03 / 03 · 시점 전환 · 비밀 시트</div>${head}${endHtml}${row('ren')}${row('akechi')}${storyHtml}${secHtml}${earned}
       <div class="sh">마지막으로 건넨 물건</div><p>${esc(give)}</p>
       ${plHtml}
-      <div class="row wrap"><button class="btn" data-act="saveImg">한 장으로 저장</button><button class="btn" data-act="restart">다시 하기</button></div>`;
+      <div class="row wrap"><button class="btn" data-act="saveImg">한 장으로 저장</button><button class="btn" data-act="logSave">기록 백업</button><button class="btn" data-act="restart">다시 하기</button></div>`;
       this.lastCard = { c, role: v.role, story, ek, pek };
     }
     void mine;
@@ -1689,6 +1690,45 @@ const ui = {
 
 // 결산을 한 장의 흑백 이미지로. 시험판(아티팩트)에서는 플랫폼 저장을 쓴다 — 배포판엔 window.claude가 없다
 const dlP = typeof window !== 'undefined' && window.claude && window.claude.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+// 기록 백업: 일기 · 생존일지 · 모든 기록을 글 파일 하나로
+function logText(ui) {
+  const v = ui.view(); if (!v) return '';
+  const role = v.role, tag = { self: '나', see: '봄', hear: '들음', radio: '무전', pa: '안내', chat: '말' };
+  const L = [`새벽 다섯 시 — ${NAMES[role]}의 기록`, `백업: ${new Date().toLocaleString('ko-KR')}`, ''];
+  const jr = (v.me && v.me.journal) || [];
+  if (jr.length) { L.push('■ 내 일기'); for (const e of jr) L.push(`[${e.day}일 ${clock(e.t)} · ${zname(e.zone)}] ${e.text}`); L.push(''); }
+  if (v.diary && v.diary.length) {
+    L.push('■ 생존일지');
+    for (const e of v.diary) {
+      L.push(`${e.day}일째${e.last ? ' (마지막 날)' : ''}`);
+      for (const f of e.feats || []) L.push(`  · ${featText(f)}`);
+      for (const q of ['ren', 'akechi']) if (e.picks[q] || e.lines[q]) L.push(`  ${NAMES[q]}: ${e.picks[q] ? fmt(e.picks[q].type + '.same', e.picks[q].a, '_') : ''}${e.lines[q] ? ` “${e.lines[q]}”` : ''}`);
+    }
+    L.push('');
+  }
+  L.push('■ 기록');
+  let day = 0;
+  for (const e of v.log || []) {
+    const d = Math.floor((CFG.START_HOUR * 60 + (e.t || 0)) / 1440) + 1; if (d !== day) { day = d; L.push(`— ${d}일 —`); }
+    L.push(`${clock(e.t)} ${tag[e.k] ? '[' + tag[e.k] + '] ' : ''}${fmt(e.key, e.a, role)}`);
+  }
+  return L.join('\n');
+}
+async function saveLogText(ui) {
+  const txt = logText(ui); if (!txt) return;
+  const name = `saebyeok-기록-${NAMES[ui.view().role]}-${new Date().toISOString().slice(0, 10)}.txt`;
+  const blob = new Blob(['\ufeff' + txt], { type: 'text/plain;charset=utf-8' });
+  const dl = await dlP;
+  if (dl) { try { await dl.save({ filename: name, data: blob }); toast('기록을 백업했다'); } catch (err) { if (!err || err.code !== 'declined') toast('여기서는 저장할 수 없다'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('기록을 백업했다');
+}
+async function copyLogText(ui) {
+  const txt = logText(ui); if (!txt) return;
+  try { await navigator.clipboard.writeText(txt); toast('기록을 복사했다'); }
+  catch { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); toast('기록을 복사했다'); } catch { toast('복사하지 못했다'); } t.remove(); }
+}
 async function saveResultImage(ui) {
   const L = ui.lastCard; if (!L) return;
   const { c, role, story, ek, pek } = L, pr = role === 'ren' ? 'akechi' : 'ren';
@@ -1813,6 +1853,8 @@ document.addEventListener('click', (e) => {
   if (d.act === 'sound') { SFX.setSound(!SFX.soundOn()); ui.cues(ui.view()); return; }
   if (d.act === 'resNext') { ui.resStage = ui.resStage || {}; const vv = ui.view(); if (vv) ui.resStage[vv.role] = 2; ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'saveImg') { saveResultImage(ui); return; }
+  if (d.act === 'logSave') { saveLogText(ui).catch((err) => { console.error(err); toast('백업하지 못했다'); }); return; }
+  if (d.act === 'logCopy') { copyLogText(ui).catch((err) => { console.error(err); toast('복사하지 못했다'); }); return; }
   if (d.act === 'restart') { ui.resStage = {}; ui.lastCard = null; }
   if (d.act === 'restart') { ui.coachTarget = null; ui.prev = {}; ui.page = {}; ui.pick = {}; ui.line = {}; ui.dpick = {}; ui.dline = {}; ui.host.restart(); ui.close(); ui.prev = {}; ui.refresh(); return; }
   if (d.act === 'search') { ui.send({ type: 'search' }); if (ui.sheet === 'near') ui.close(); return; }
