@@ -165,7 +165,7 @@ export const ITEM_TEXT = {
 export const RESULT_TEXT = { clear: '물림 흔적 없음', prog: '진행성', non: '비진행성' };
 
 export const TASK_TEXT = {
-  brace: '옥상 문 버티기', raid: '밤 수색', setTrap: '덫 놓기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택', amputate: '절단', carve: '새기기',
+  brace: '옥상 문 버티기', raid: '밤 수색', setTrap: '덫 놓기', tunnel: '지하 터널', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택', amputate: '절단', carve: '새기기',
   move: '이동', retreat: '후퇴', search: '탐색', pick: '줍기', drop: '내려놓기', give: '건네기', sill: '창틀에 두기',
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
@@ -190,6 +190,7 @@ export const FEAT_TEXT = {
   built: (a) => `${j(a.who, '이')} 숙직실에 ${BUILD_TEXT[a.id].name}을(를) 갖췄다.`,
   stranger: (a) => `창밖의 관리인에게 ${j(ITEM_TEXT[a.item] ? ITEM_TEXT[a.item].name : a.item, '을')} 건넸다.`,
   manIn: () => '관리인을 옥상 계단참에 들였다.',
+  escape: (a) => (a.via === 'tunnel' ? `${j(a.who, '이')} 지하 터널로 봉쇄선 밖에 나갔다.` : `${j(a.who, '이')} 옥상에서 구조 헬기에 올랐다.`),
   sos: (a) => `${j(a.who, '이')} 수신기의 구조 요청에 응답했다.`,
   sentBus: (a) => `둘은 이송 차량을 보냈다 — 숙직실에 물 ${a.water} · 식량 ${a.food}.`,
   boarded: (a) => `${a.who} 이송 차량에 탔다 — 숙직실에 물 ${a.water} · 식량 ${a.food}을 남기고.`,
@@ -424,6 +425,14 @@ export const ENDING_TEXT = {
     theyDied: '새벽이 왔다. 혼자 세는 새벽은 너무 짧았다.',
     iDied: '아케치가 뭐라고 말했다. 처음 듣는 목소리였는데, 끝까지 들을 수가 없었다.',
     bothGone: '대피소에는 아무도 남지 않았다. 숙직실 의자에 앞치마 하나가 걸려 있었다.',
+    tunnelTogether: '지하역 끝 계단을 올라오자 봉쇄선 철망이 등 뒤에 있었다. 아케치가 횃불을 바닥에 비벼 껐다. 둘 다 한동안 숨만 골랐다. 먼저 걷기 시작한 건 아케치였고, 나는 반 걸음 뒤에서 따라갔다.',
+    tunnelAlone: '어둠 속을 혼자 걸었다. 발소리가 하나뿐이라는 게 생각보다 크게 울렸다. 지상으로 나와 뒤를 돌아봤지만, 대피소는 이미 건물들 뒤에 가려져 있었다.',
+    tunnelBitten: '검문은 없었다. 아무도 소매를 걷으라고 하지 않았다. 봉쇄선 밖 첫 가로등 아래에서, 그제야 팔이 뜨겁다는 걸 인정했다.',
+    heliTogether: '로터 바람에 앞치마 끈이 풀려 날아갔다. 아케치가 손을 뻗어 잡으려다 말았다. 헬기가 떠오르자 대피소 옥상이 손바닥만 해졌다. 둘 다 아무 말도 하지 않았다.',
+    heliAlone: '조명탄 연기가 아직 옥상에 걸려 있었다. 문이 닫히기 직전까지 계단 쪽을 봤다. 아무도 올라오지 않았다.',
+    heliBitten: '헬기 문이 닫히자 아무도 상처를 묻지 않았다. 소매를 내린 채 창밖을 봤다. 도쿄가 점점 작아졌고, 팔은 점점 뜨거워졌다.',
+    escapedApart: '나온 길은 달랐다. 그래도 봉쇄선 밖이라는 건 같았다. 어디쯤에서 다시 마주칠지는 모르지만, 그때 할 말은 정해 두었다.',
+    theyEscaped: '아케치는 먼저 나갔다. 숙직실 의자에는 여전히 앞치마가 걸려 있었다. 이쪽은 아직 할 일이 남았다.',
   },
   akechi: {
     together: '창문에 이마를 대고 눈을 감았다. 깨어 있다는 건 옆자리도 알 테지만, 먼저 어깨를 뺄 이유는 없었다. 어차피 어디로 가는지도 모르는 차다.',
@@ -438,6 +447,14 @@ export const ENDING_TEXT = {
     theyDied: '경쟁자가 사라진 세상은 생각보다 시시했다. 그걸 확인하려고 살아남은 건 아니었는데.',
     iDied: '하필이면 너구나, 라고 했었다. 마지막도 하필이면 너였다. 나쁘지 않았다.',
     bothGone: '누구의 이름도 명단에 남지 않았다. 처음부터 그 편이 나았을지도 모른다.',
+    tunnelTogether: '지하역 계단 끝에서 바깥 공기가 밀려들었다. 횃불을 비벼 끄고 뒤를 봤다. 렌은 숨이 턱까지 찼는데도 웃고 있었다. 그런 얼굴을 할 때가 아니라고 말하려다 관뒀다.',
+    tunnelAlone: '혼자 걷는 어둠은 익숙했다. 익숙한 게 이렇게 길 줄은 몰랐다. 지상으로 나와 처음 한 일은, 무전기 채널을 대피소 쪽으로 돌려 놓는 것이었다.',
+    tunnelBitten: '검사대도 명단도 없는 길이었다. 그게 이 길을 고른 이유였다. 봉쇄선 밖에서 소매를 걷어 보고, 다시 내렸다.',
+    heliTogether: '로터 소리에 아무 말도 들리지 않았다. 다행이었다. 렌이 뭐라고 입을 움직였지만, 못 들은 걸로 하기로 했다. 옥상이 발밑에서 멀어졌다.',
+    heliAlone: '조명탄을 쏘아 올린 건 이쪽이었고, 탄 것도 이쪽뿐이었다. 계산은 맞았다. 그런데도 창밖을 오래 봤다.',
+    heliBitten: '구조대원은 이름만 물었다. 상처는 묻지 않았다. 소매를 끝까지 내린 채, 이번만큼은 운이 좋았다고 생각하기로 했다.',
+    escapedApart: '각자 다른 문으로 나왔다. 결국 같은 바깥이다. 경쟁자를 다시 찾는 건 어렵지 않을 것이다.',
+    theyEscaped: '렌은 먼저 나갔다. 잘 됐다. 남은 쪽이 할 일은, 남은 쪽이 안다.',
   },
 };
 const zn = (c, r) => { const z = c.flags && c.flags.busZones ? c.flags.busZones[r] : c.players[r].zone; return ZONE_TEXT[z] ? ZONE_TEXT[z].name : '대피소'; };
@@ -508,6 +525,15 @@ export function endingKey(c, me) {
   if (a === 'dead') return 'iDied';
   if (b === 'turned') return 'theyTurned';
   if (b === 'dead') return 'theyDied';
+  // 탈출(지하 터널 · 옥상 헬기)
+  const via = P[me].via, pvia = P[me === 'ren' ? 'akechi' : 'ren'].via;
+  if (a === 'escaped') {
+    if (P[me].private && P[me].private.bitten) return via === 'heli' ? 'heliBitten' : 'tunnelBitten';
+    if (b === 'escaped' && pvia === via) return via + 'Together';
+    if (b === 'escaped' || b === 'boarded') return 'escapedApart';
+    return via + 'Alone';
+  }
+  if (b === 'escaped') return a === 'boarded' ? 'escapedApart' : 'theyEscaped';
   if (a === 'boarded' && b === 'boarded') return 'together';
   if (a === 'boarded') return 'iWent';
   if (b === 'boarded') return 'iStayed';
@@ -828,6 +854,19 @@ export const LOG = {
   trapRing: (a) => a.here ? `깡통이 요란하게 울린다!${a.caught ? ' 끌려온 것이 줄에 엉켜 허우적거린다.' : ''}` : `옆에서 깡통이 요란하게 울린다.${a.caught ? ' 뭔가 그쪽으로 끌려갔다.' : ''}`,
   'raid.self': (a) => `${j(NIGHT_SPOT_TEXT[a.zone] ? NIGHT_SPOT_TEXT[a.zone].name : '안쪽', '을')} 불빛으로 훑는다. ${a.items.map((k) => (ITEM_TEXT[k] ? ITEM_TEXT[k].name : k)).join(' · ')}. 바닥에 꺼내 두었다.`,
   'raidWake.self': '안쪽 어둠에서 뭔가 몸을 일으킨다. 불빛에 깼다.',
+  'tunnelGo.self': '보일러실 계단을 내려간다. 불빛 하나에 기대 지하역 쪽으로. 봉쇄선 밖까지는 한참이다.',
+  'tunnelGo.see': (a) => `${j(a.who, '이')} 보일러실 계단 아래로 내려간다. 불빛이 점점 작아진다.`,
+  'tunnelAttack.self': '선로 위 어둠에서 뭔가 덮쳤다!',
+  'escape.tunnel': (a) => `지하역 끝 계단을 올라왔다. 봉쇄선 철망이 등 뒤에 있다.${a.bitten ? ' 아무도 소매를 걷으라고 하지 않았다.' : ''}`,
+  'escape.heli': '헬기에 올랐다. 문이 닫히고, 옥상이 발밑에서 멀어진다.',
+  'escapeOther.tunnel': (a) => `무전에서 짧은 신호음이 두 번 울렸다. ${j(a.who, '이')} 터널 끝에 닿았다는 뜻이다.`,
+  'escapeOther.heli': (a) => `옥상 쪽 로터 소리가 멀어진다. ${j(a.who, '은')} 그 헬기에 탔다.`,
+  heliContact: '지직— 구조 채널이 잡혔다. 「…23구 대피소 생존자 확인. 새벽 세 시, 옥상 조명탄 신호 확인 시 착륙. 철망 안쪽 착륙 구역 확보 요망…」 (철망 자물쇠 — 옥상 열쇠가 있어야 연다.)',
+  heliNear: (a) => (a.known ? '멀리서 로터 소리. 새벽 세 시가 다가온다 — 옥상에서 조명탄을 올려야 한다.' : '멀리서 낯선 소리가 다가온다. 헬기 로터 소리다.'),
+  heliLand: (a) => `${j(a.who, '이')} 쏘아 올린 조명탄이 붉게 터진다. 철망 자물쇠가 열리고, 헬기가 옥상 위로 내려앉는다.`,
+  heliNoKey: '조명탄이 붉게 터진다. 헬기가 옥상 위를 선회하지만, 철망 안쪽 착륙 구역이 잠겨 있다. 내려앉을 자리가 없다.',
+  heliLeave: '로터 소리가 다시 높아진다. 헬기가 떠난다.',
+  heliPass: '로터 소리가 대피소 위를 한 바퀴 돌고 멀어진다. 신호를 보지 못했다.',
   'torchOut.self': '날이 밝았다. 횃불은 밤새 타고 재만 남았다.',
   'talk.self': (a) => (a.topic === 'lean' ? '말없이 어깨를 기댄다.' : TALK_Q[a.topic] ? `${TALK_Q[a.topic].self} ${TALK_Q[a.topic].ask[a.byRole] || ''}` : ''),
   'talk.same': (a) => (a.topic === 'lean' ? `${j(a.who, '이')} 말없이 어깨를 기댄다.` : TALK_Q[a.topic] ? `${a.who}: ${TALK_Q[a.topic].ask[a.byRole] || TALK_Q[a.topic].ask.ren}` : ''),
@@ -1189,8 +1228,8 @@ export const PARTNER_TEXT = {
 // 결과 카드
 export const RESULT_CARD = {
   title: '결산',
-  fate: { stayed: '남았다', boarded: '이송 차량 탑승', dead: '잃었다', turned: '감염 전환' },
-  ends: { bus: '이송 차량이 떠났다', stay: '둘 다 차를 보냈다', death: '한 사람을 잃었다', dev: '시험 종료' },
+  fate: { stayed: '남았다', boarded: '이송 차량 탑승', dead: '잃었다', turned: '감염 전환', escaped: '봉쇄선 밖으로 탈출' },
+  ends: { escape: '봉쇄선 밖으로 나갔다', bus: '이송 차량이 떠났다', stay: '둘 다 차를 보냈다', death: '한 사람을 잃었다', dev: '시험 종료' },
   secured: '잠자리 확보', unsecured: '잠자리 불안', down: '움직이지 못함', signed: '이송 접수',
   dawn: { normal: '새벽 판정: 일반 판정', progressing: '새벽 판정: 감염 진행 중 생환', turn: '새벽 판정: 감염 전환' },
   noGive: '건넨 물건 없음', noShared: '함께 본 일 없음',

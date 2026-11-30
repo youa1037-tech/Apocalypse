@@ -99,6 +99,10 @@ export const CFG = {
     residential: { loot: ['battery', 'blanket', 'hotpack', 'fuel', 'light', 'knife'] },
   },
   RAID_DUR: 4, RAID_N: 3, RAID_WAKE: 0.4,
+  // 탈출 루트 ① 지하 터널: 보일러실 계단 → 지하역 → 봉쇄선 밖. 검문이 없다(물려도 간다). 불빛 · 물 1 · 식량 1
+  TUNNEL_DUR: 90, TUNNEL_RISK: 0.3, TUNNEL_RISK_PAIR: 0.12, TUNNEL_BITE: 0.35, TUNNEL_PAIR_WIN: 30,
+  // 탈출 루트 ② 옥상 헬기: 무전기로 구조 교신을 잡으면 다음 03시 옥상 착륙 약속. 조명탄 + 옥상 열쇠(철망)
+  HELI_FIND: 0.6, HELI_WIN: 20, HELI_MS_PER_MIN: 3000,
   // 아침마다 식량이 다시 찬다: 구역별 [새로 숨는 개수, 그 구역에 묻혀 있을 수 있는 최대]
   FOOD_REGEN: { market: [2, 4], residential: [1, 3], school: [1, 3], pharmacy: [1, 2] },
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
@@ -189,8 +193,9 @@ export const isDay = (t) => { const h = clockOf(t) / 60; return h >= 6 && h < 18
 // 이송 차량 앞뒤는 시간이 느려진다: 04:30~05:00 게임 1분 = 실제 3초, 차가 서 있는 동안은 10초 — 고민할 틈
 const busSlow = (t) => { for (const b of CFG.BUSES) { const a = tAt(b.day, 4.5), h = tAt(b.day, 5), g = tAt(b.day, 5 + CFG.BUS_WAIT / 60); if (t >= h && t < g) return CFG.BUS_MS_PER_MIN; if (t >= a && t < h) return CFG.BUS_NEAR_MS_PER_MIN; } return 0; };
 // 물린 직후 잘라 낼지 고르는 동안(골든타임) · 자르는 동안은 시간이 느리게 흐른다
+function heliSlow(s) { return !!(s && s.heli && s.t >= s.heli.at - 10 && s.t <= s.heli.at + CFG.HELI_WIN); }
 function biteSlow(s) { return !!(s && s.players && ROLES.some((r) => { const p = s.players[r]; return !p.dead && ((p.task && p.task.kind === 'amputate') || (p.bite && ampable(s, p))); })); }
-export const msPerMin = (t, s) => (s && t === s.t && biteSlow(s) ? CFG.BITE_MS_PER_MIN : t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
+export const msPerMin = (t, s) => (s && t === s.t && biteSlow(s) ? CFG.BITE_MS_PER_MIN : s && t === s.t && heliSlow(s) ? CFG.HELI_MS_PER_MIN : t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
 const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t, s);
 const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5, scrap: 0.5 };
@@ -772,6 +777,8 @@ function step(s, d) {
   for (const r of ROLES) { const p = s.players[r]; if (p.lean && !(p.task && p.task.kind === 'rest')) p.lean = null; }
   stepDead(s);
   if (s.phase === 'play' && ROLES.every((r) => s.players[r].dead)) endRun(s, 'death', s.flags && s.flags.lost ? s.flags.lost.who : null);
+  // 탈출한 사람이 있고, 남은 사람이 없으면(버스에 타 기다리는 사람도 없으면) 끝
+  if (s.phase === 'play' && ROLES.some((r) => s.players[r].escaped) && ROLES.every((r) => s.players[r].dead || s.players[r].boarded) && !ROLES.some((r) => s.players[r].boarded && !s.players[r].escaped)) endRun(s, 'escape');
 }
 
 // 죽은 쪽: 좀비 몸(전환) 또는 유령(그 밖의 죽음)
@@ -971,6 +978,19 @@ function fire(s, ev) {
       if (gift) { delete s.items[gift.id]; feat(s, 'stranger', { item: gift.kind }); }
       break;
     }
+    case 'heliNear': {
+      if (!s.heli) break;
+      for (const r of ROLES) { const p = s.players[r]; if (p.dead || p.boarded) continue; if (p.asleep && (p.zone === 'dorm' || p.zone === 'roof')) wake(s, r); if (['dorm', 'roof', 'eaves', 'checkpoint'].includes(p.zone) || hasKind(s, r, 'radio')) log(s, r, 'hear', 'heliNear', { known: s.heli.known.includes(r) }); }
+      break;
+    }
+    case 'heliGone': {
+      if (!s.heli || s.heli.gone) break;
+      s.heli.gone = true;
+      const took = ROLES.filter((r) => s.players[r].escaped === 'heli');
+      if (!took.length) { s.flags = s.flags || {}; s.flags.heliMissed = s.heli.landed ? 'left' : 'noSignal'; }
+      for (const r of ROLES) { const p = s.players[r]; if (p.dead || p.boarded) continue; if (['dorm', 'roof', 'eaves', 'checkpoint'].includes(p.zone)) log(s, r, 'hear', s.heli.landed ? 'heliLeave' : 'heliPass', {}); }
+      break;
+    }
     case 'trapRing': {
       const tz = ev.data.zone; let pulled = 0;
       for (const n of ZONES[tz].exits) { const zz = zombieIn(s, n); if (zz && !zz.of && ZONES[n].outside && n !== 'roof' && !zombieIn(s, tz)) { zz.zone = tz; pulled++; } }
@@ -1022,7 +1042,7 @@ function fire(s, ev) {
     case 'busGone': {
       s.busHere = false;
       s.flags = s.flags || {}; s.flags.busZones = { ren: s.players.ren.zone, akechi: s.players.akechi.zone };
-      const gone = ROLES.filter((r) => s.players[r].boarded);
+      const gone = ROLES.filter((r) => s.players[r].boarded && !s.players[r].escaped);
       const st = stockCounts(s);
       const last = (ev.data.n || 0) >= CFG.BUSES.length - 1;
       if (gone.length) { feat(s, 'boarded', { who: gone, water: st.water, food: st.food }); endRun(s, 'bus'); }
@@ -1591,7 +1611,13 @@ function complete(s, r, t) {
       if (p.zone !== 'dorm') return;
       s.scans = s.scans || {}; const nk = nightKey(s); s.scans[nk] = (s.scans[nk] || 0) + 1;
       const md = nextMorning(s), x = rng(s);
-      if (!s.routesNext || s.routesNext.day !== md) {
+      if (s.mode !== 'survival' && !s.heli && hasKind(s, r, 'radio') && dayOf(s.t) >= 2 && x < CFG.HELI_FIND) {
+        // 아케치의 취재용 무전기로만 잡히는 구조 채널: 다음 03시, 옥상 신호를 보면 내려앉는다
+        let at = tAt(dayOf(s.t), 3); while (at < s.t + 120) at += 1440;
+        s.heli = { at, by: r, known: ROLES.filter((q) => s.players[q].zone === 'dorm' && !s.players[q].dead) };
+        s.sched.push({ t: at - 10, kind: 'heliNear', data: {}, done: false }, { t: at + CFG.HELI_WIN, kind: 'heliGone', data: {}, done: false });
+        for (const q of s.heli.known) log(s, q, 'radio', 'heliContact', { at, by: r });
+      } else if (!s.routesNext || s.routesNext.day !== md) {
         s.routesNext = { day: md, ...rollRoutes(s, md) };
         log(s, r, 'self', 'scanRoute.self', { main: s.routesNext.main, alley: s.routesNext.alley });
       } else if (x < 0.45) {
@@ -1726,6 +1752,15 @@ function complete(s, r, t) {
       log(s, r, 'self', 'trapSet.self', { zone: p.zone });
       break;
     }
+    case 'tunnel': {
+      // 물 · 식량 한 몫씩 먹으며 걷는다. 둘이 함께 들어가면 덜 위험하다
+      for (const k of [['water'], ['food', 'can', 'choco']]) { const it2 = bagOf(s, r).find((i) => k.includes(i.kind)); if (it2) delete s.items[it2.id]; }
+      const o2 = s.players[other(r)];
+      const pair = (o2.task && o2.task.kind === 'tunnel') || (o2.escaped === 'tunnel' && s.t - (o2.escapedAt || 0) <= CFG.TUNNEL_PAIR_WIN) || (((s.flags && s.flags.escapes) || []).some((e) => e.who === o2.role && e.via === 'tunnel' && s.t - e.t <= CFG.TUNNEL_PAIR_WIN));
+      if (rng(s) < (pair ? CFG.TUNNEL_RISK_PAIR : CFG.TUNNEL_RISK)) { log(s, r, 'self', 'tunnelAttack.self', {}); wound(s, p, { zone: p.zone, zo: 1, of: null, ty: 'walker' }, CFG.TUNNEL_BITE); }
+      escape(s, r, 'tunnel');
+      break;
+    }
     case 'raid': {
       const z = p.zone, sp = CFG.NIGHT_SPOTS[z];
       if (!sp) return;
@@ -1741,6 +1776,14 @@ function complete(s, r, t) {
       // 조명탄: 옆 구역으로 던진다 — 여기 있던 것이 불빛을 따라가고, 이 자리 소리는 가라앉는다
       if (!it || it.loc.bag !== r) return;
       delete s.items[it.id];
+      if (p.zone === 'roof' && s.heli && !s.heli.landed && s.t >= s.heli.at - 10 && s.t <= s.heli.at + CFG.HELI_WIN) {
+        // 옥상 끝 철망을 열어야 내려앉을 자리가 생긴다 — 옥상 열쇠
+        const roofers = ROLES.filter((q) => s.players[q].zone === 'roof' && !s.players[q].dead);
+        const key = roofers.some((q) => hasKind(s, q, 'key'));
+        for (const q of ROLES) if (!s.players[q].dead && !s.players[q].boarded && ['roof', 'dorm', 'eaves'].includes(s.players[q].zone)) log(s, q, 'see', key ? 'heliLand' : 'heliNoKey', { who: r });
+        if (key) { s.heli.landed = true; s.heli.landT = s.t; addNoise(s, 'roof', 3); }
+        break;
+      }
       const outs = ZONES[p.zone].exits.filter((x) => ZONES[x].outside && x !== 'roof');
       const to = outs.length ? pickOne(s, outs) : null;
       const zz = zombieIn(s, p.zone);
@@ -1870,7 +1913,7 @@ function complete(s, r, t) {
     case 'board':
       if (!s.busHere) return;
       if (p.bite) { s.flags = s.flags || {}; s.flags['boardFail_' + r] = true; emit(s, 'boardFail', r, p.zone, { part: p.bite.part }); break; }
-      if (ROLES.filter((q) => s.players[q].boarded).length >= (s.busSeats || 2)) { emit(s, 'busFull', r, p.zone, {}); break; }
+      if (ROLES.filter((q) => s.players[q].boarded && !s.players[q].escaped).length >= (s.busSeats || 2)) { emit(s, 'busFull', r, p.zone, {}); break; }
       p.boarded = true; p.task = null;
       emit(s, 'board', r, p.zone, {});
       break;
@@ -2350,6 +2393,22 @@ export function applyCommand(s, r, cmd, now) {
       emit(s, 'scan', r, p.zone, { start: true });
       return OK;
     }
+    case 'tunnel': {
+      if (s.mode === 'survival') return ERR('notHere');
+      if (p.zone !== 'dorm' || !p.knowsUnder || s.t < CFG.BROADCASTS[0]) return ERR('notHere');
+      if (!selfMobile(p)) return ERR('immobile');
+      if (!hasLight(s, r)) return ERR('raidDark');
+      if (!bagOf(s, r).some((i) => i.kind === 'water') || !bagOf(s, r).some((i) => ['food', 'can', 'choco'].includes(i.kind))) return ERR('tunnelPack');
+      startTask(s, r, 'tunnel', CFG.TUNNEL_DUR);
+      log(s, r, 'self', 'tunnelGo.self', {}); if (o.zone === p.zone && !o.dead) log(s, o.role, 'see', 'tunnelGo.see', { who: r });
+      return OK;
+    }
+    case 'heliBoard': {
+      if (p.zone !== 'roof' || !s.heli || !s.heli.landed || s.heli.gone) return ERR('notHere');
+      if (!selfMobile(p) && !(o.zone === 'roof' && !o.dead)) return ERR('immobile');
+      escape(s, r, 'heli');
+      return OK;
+    }
     case 'raid': {
       const sp = CFG.NIGHT_SPOTS[p.zone];
       if (!sp) return ERR('notHere');
@@ -2732,6 +2791,15 @@ export function archiveOf(s) {
   const last = { day: s.end ? s.end.day : dayOf(s.t), feats: s.feats.filter((f) => f.t >= s.lastDiaryT), picks: { ren: pk('ren'), akechi: pk('akechi') }, lines: { ren: s.epilogue.ren || '', akechi: s.epilogue.akechi || '' }, last: true };
   const run = { days: s.end ? s.end.day : dayOf(s.t), left: stockCounts(s), totals: featTotals(s), reason: s.end ? s.end.reason : 'quit', who: s.end ? s.end.who : null, diary: [...s.diary, last] };
   return [...(s.archive || []), run].slice(-5);
+}
+// 탈출: 판 밖으로 나간다(버스에 탄 것처럼 판에서 빠진다)
+function escape(s, r, via) {
+  const p = s.players[r], o = s.players[other(r)];
+  p.escaped = via; p.boarded = true; p.task = null; p.asleep = false;
+  s.flags = s.flags || {}; s.flags.escapes = s.flags.escapes || []; s.flags.escapes.push({ who: r, via, day: dayOf(s.t), t: Math.round(s.t), bitten: !!p.bite });
+  feat(s, 'escape', { who: r, via });
+  log(s, r, 'self', 'escape.' + via, { bitten: !!p.bite });
+  if (!o.dead && !o.boarded) log(s, o.role, 'hear', 'escapeOther.' + via, { who: r });
 }
 function endRun(s, reason, who = null) {
   if (s.phase === 'result') return;
@@ -3340,7 +3408,7 @@ export function viewFor(s, r, sinceLog = 0) {
     ghost: p.ghost ? { left: p.ghost.left, max: CFG.GHOST_SIGNALS } : null,
     body: p.dead && p.turned && !p.ghost ? (() => { const z = Object.values(s.zombies).find((x) => x.of === r); return z ? { zone: z.zone, st: z.st, muzzled: !!z.muzzled, tied: z.tiedTo || null, untie: p.zuntie ? Math.max(0, p.zuntie.at - s.t) : null, untieMax: CFG.ZUNTIE, moving: p.zmove ? { to: p.zmove.to, left: Math.max(0, p.zmove.at - s.t) } : null, hold: p.zhold ? p.zhold.left : 0, holdMax: CFG.ZHOLD, exits: ZONES[z.zone].exits.map((to) => ({ to, ok: !z.tiedTo && !(to === 'dorm' && !(z.zone === 'roof' && !s.roofDoor.locked)) && !zombieIn(s, to) })), prey: occupants(s, z.zone).length > 0 } : null; })() : null,
     lost: s.flags && s.flags.lost ? { who: s.flags.lost.who, cause: s.flags.lost.cause } : null,
-    load: bagLoad(s, r), thirst: p.thirst, hunger: p.hunger, cap: stamCap(p), boarded: p.boarded, dead: p.dead,
+    load: bagLoad(s, r), thirst: p.thirst, hunger: p.hunger, cap: stamCap(p), boarded: p.boarded, escaped: p.escaped || null, dead: p.dead,
     scouted: p.scouted && p.scouted.day === dayOf(s.t) ? p.scouted : null,
     marks: p.marks, heavy: isHeavy(s, r), carrying: p.carrying, carryHelp: p.carryHelp,
     lastStock: p.zone === 'dorm' ? { ...stockCounts(s), t: s.t } : p.lastStock, knowsPartnerPass: !!p.knownPass[o.role], lastDoor: p.lastDoor || null,
@@ -3349,6 +3417,8 @@ export function viewFor(s, r, sinceLog = 0) {
       night: p.zone === 'dorm' && !isDay(s.t) ? { scans: (s.scans || {})[nightKey(s)] || 0, scanMax: CFG.SCAN_MAX, talked: !!(s.talked || {})[nightKey(s)] } : null,
       talk: s.talk && s.t < s.talk.until && p.zone === 'dorm' ? { topic: s.talk.topic, mine: s.talk.by === r } : null,
       craft: p.zone === 'dorm' ? (() => { const pool = [...bagOf(s, r), ...dormStock(s)]; return Object.keys(CFG.CRAFT).filter((id) => id !== 'mend' || mendable(s, r)).filter((id) => id !== 'spikes' || !s.base.spikes).map((id) => ({ id, ok: craftReady(s, r, id), night: !!CFG.CRAFT[id].night, need: Object.entries(CFG.CRAFT[id].need).map(([k, n]) => ({ k, n, have: pool.filter((i) => i.kind === k).length })) })); })() : null,
+      tunnel: s.mode !== 'survival' && p.zone === 'dorm' && p.knowsUnder && s.t >= CFG.BROADCASTS[0] ? { lit: hasLight(s, r), water: bagOf(s, r).some((i) => i.kind === 'water'), food: bagOf(s, r).some((i) => ['food', 'can', 'choco'].includes(i.kind)), dur: CFG.TUNNEL_DUR, partnerIn: !!(o.task && o.task.kind === 'tunnel') } : null,
+      heli: s.heli && (s.heli.known.includes(r) || s.heli.landed) && !s.heli.gone ? { at: s.heli.at, landed: !!s.heli.landed, here: p.zone === 'roof', flare: !!hasKind(s, r, 'flare'), key: !!(hasKind(s, r, 'key') || (o.zone === p.zone && hasKind(s, o.role, 'key'))), win: s.t >= s.heli.at - 10 } : null,
       raid: CFG.NIGHT_SPOTS[p.zone] && !isDay(s.t) ? { done: !!(s.raids || {})[nightKey(s) + ':' + p.zone], lit: hasLight(s, r), z: !!zombieIn(s, p.zone) } : null,
       routesNext: s.routesNext && s.routesNext.day === nextMorning(s) && ((s.logs[r] || []).some((l) => l.key === 'scanRoute.self' && l.t >= s.t - 720) || false) ? { main: s.routesNext.main, alley: s.routesNext.alley } : null,
       beacon: { on: !!s.beacon.on, mine: s.beacon.by === r, since: s.beacon.since },
@@ -3448,8 +3518,8 @@ function resultCard(s, r) {
   if (both && s.disclose[o]) { card.secrets[o] = secretsOf(s, o); card.partnerLog = s.logs[o].slice(-300); }
   for (const q of ROLES) {
     const p = s.players[q];
-    const fate = p.dead ? (p.cause === 'turned' ? 'turned' : 'dead') : p.boarded ? 'boarded' : 'stayed';
-    const entry = { zone: p.zone, fate, down: p.restricted || p.exhausted || p.down, signed: p.signed, disclosed: s.disclose[q] };
+    const fate = p.dead ? (p.cause === 'turned' ? 'turned' : 'dead') : p.escaped ? 'escaped' : p.boarded ? 'boarded' : 'stayed';
+    const entry = { zone: p.zone, fate, via: p.escaped || null, down: p.restricted || p.exhausted || p.down, signed: p.signed, disclosed: s.disclose[q] };
     if (q === r || ((s.reveal || {}).ren && (s.reveal || {}).akechi && s.disclose[q])) {
       entry.private = { bitten: !!p.bite, prog: p.bite ? p.bite.prog : null, known: p.bite ? p.bite.known : null, suppressed: p.bite ? p.bite.suppressed : null, dawn: dawnPath(p) };
     }
