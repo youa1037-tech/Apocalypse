@@ -34,7 +34,7 @@ const ERRS = {
   notNight: '밤에만 할 수 있다.', scanDone: '오늘 밤은 더 잡히는 게 없다.', noMaterial: '재료가 모자란다.', notTogether: '둘이 숙직실에 깨어 있어야 한다.', talked: '오늘 밤 이야기는 이미 했다.',
   locked: '옥상 문이 잠겨 있다.', needKey: '이쪽에서는 열쇠가 있어야 한다.', noChannel: '말이 닿지 않는다. 쪽지를 쓰자.', notHere: '여기서는 할 수 없다.',
   needBoth: '고장 난 무전기와 배터리가 둘 다 있어야 한다.', cantBlock: '막을 수 있는 순간이 지났다.', outOfReach: '손이 닿지 않는다.', paused: '시간이 멈춰 있다.',
-  tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', raidDark: '불빛(휴대 조명이나 횃불)이 있어야 들어갈 수 있다.', zHere: '그것이 버티고 있다. 먼저 처리해야 한다.', raided: '오늘 밤은 이미 뒤졌다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '둘 다 숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
+  tugging: '먼저 붙잡은 손을 정해야 한다.', bagFull: '가방이 꽉 찼다.', theirBagFull: '상대 가방이 꽉 찼다.', tooDark: '어두워서 멀리 보이지 않는다.', raidDark: '불빛(휴대 조명이나 횃불)이 있어야 들어갈 수 있다.', zHere: '그것이 버티고 있다. 먼저 처리해야 한다.', raided: '오늘 밤은 이미 뒤졌다.', noBus: '차가 없다.', noPass: '이송증이 없다.', out: '이제 할 수 있는 게 없다.', tutorialPaused: '먼저 카드를 읽고 [다음]을 누르자.', noJug: '물통이 없다.', handsFull: '물통이 무거워 손이 비지 않는다.', carrying: '물통을 함께 드는 중이다. 먼저 손을 떼야 한다.', cantHelp: '지금은 거들 수 없다.', needItems: '재료가 모자라다.', needBandage: '붕대가 없다.', needFood: '나눌 식량이 없다.', noOffer: '받을 것이 없다.', noSos: '구조 요청이 끊겼다.', noSill: '창틀을 쓸 수 없다.', regNotOpen: '이송 접수는 22:20부터다.', noBroadcast: '지금은 방송이 없다.', notSafe: '숙직실에 있고 옥상 문이 잠겨 있어야 넘길 수 있다.', already: '이미 했다.', noWound: '상처가 없다.', unreachable: '손이 닿지 않는다.',
 };
 
 // ── 시간 표시 ──────────────────────────────────────────────
@@ -1224,7 +1224,7 @@ const ui = {
     const noise = nf == null ? '<small>—</small>' : Math.round(nf * 100) + '%' + (v.zone.cleared ? '<small>정리됨</small>' : '');
     const cell = (k, val, cls = '') => `<span class="sv${cls}"><i>${k}</i><b>${val}</b></span>`;
     let skip = '';
-    if (v.skip) skip = m.skipVote ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}<span class="lg">까지</span> 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
+    if (v.skip) skip = m.skipVote && !v.skip.solo ? `<button class="btn sm" data-cmd="skip" title="취소">기다리는 중 · ${esc(NAMES[v.partner.role])}</button>` : `<button class="btn sm inv" data-cmd="skip">${clock(v.skip.to)}<span class="lg">까지</span> 넘기기${v.skip.partnerVote ? ' ✓' : ''}</button>`;
     const seesBeacon = ['dorm', 'roof', 'checkpoint', 'eaves', 'market', 'pump'].includes(m.zone);
     const bOn = seesBeacon && m.beacon && m.beacon.on;
     const html = `<div class="svr">${cell(surv ? '끝없는 밤' : `D${v.day} · 버스`, bus, !surv && left < 180 && !v.busHere ? ' hot' : '')}${cell('비축', stock)}${cell('옥상 문', door, df != null && df <= 0.4 ? ' hot' : '')}${cell('소음', noise, nf != null && nf >= 0.6 ? ' hot' : '')}${bOn ? cell('비상등', 'ON', ' lit') : ''}</div>${skip ? `<div class="svk">${skip}</div>` : ''}`;
@@ -1360,7 +1360,7 @@ const ui = {
     }
     if (z === 'eaves' && !m.pipe) row({ type: 'pipe' }, '배수관 뒤 확인', `외벽 배수관 · ${dur('pipe')}`);
     if (v.bcast && !m.listened) P(0), row({ type: 'listen' }, '방송 끝까지 듣기', `${secs(CFG.LISTEN)}초 · 자리를 뜨면 놓친다`);
-    if (v.skip) P(0), row({ type: 'skip' }, m.skipVote ? '시간 넘기기 취소' : '다음 일까지 시간 넘기기', `${clock(v.skip.to)}까지 · 둘 다 눌러야 넘어간다`);
+    if (v.skip) P(0), row({ type: 'skip' }, m.skipVote ? '시간 넘기기 취소' : '다음 일까지 시간 넘기기', `${clock(v.skip.to)}까지 · ${v.skip.solo ? '혼자 남아 바로 넘어간다' : '둘 다 눌러야 넘어간다'}`);
     if (!(v.partner.rel === 'same' && v.partner.zone)) P(2), row({ type: 'shout' }, `${NAMES[v.partner.role]} 부르기`, '크게 부른다 · 옆 구역까지 들린다 · 소음');
     if (z === 'dorm') P(night ? 1 : 2), row({ type: 'watch' }, '망보기', '깨어서 지킨다 · 상대의 잠이 깊어진다');
     P(m.stamina < 40 || (night && z === 'dorm') ? 1 : 2); row({ type: 'rest' }, '쉬기', z === 'dorm' ? '눈을 붙인다 · 기력 회복' : '잠깐 숨을 돌린다');

@@ -711,10 +711,13 @@ const SKIP_STOPS = new Set(['pa', 'close', 'broadcast', 'regOpen', 'bcastStart',
 export function skipOk(s) {
   if (s.phase !== 'play' || s.paused) return false;
   if (s.scene) return false;
-  if (!ROLES.every((r) => s.players[r].zone === 'dorm')) return false;
+  // 살아서 남아 있는 사람만 따진다: 죽었거나 차에 탄 쪽은 막지 않는다
+  const act = skipVoters(s);
+  if (!act.length || !act.every((r) => s.players[r].zone === 'dorm')) return false;
   { const zd = zombieIn(s, 'dorm'); if (!s.roofDoor.locked || (zd && !tame(zd)) || s.tug) return false; }
   return true;
 }
+const skipVoters = (s) => ROLES.filter((r) => !s.players[r].dead && !s.players[r].boarded);
 function skipTarget(s) {
   const next = s.sched.filter((e) => !e.done && e.t > s.t + 0.2 && SKIP_STOPS.has(e.kind)).sort((a, b) => a.t - b.t)[0];
   return next ? next.t : s.t + 60;
@@ -2293,8 +2296,9 @@ export function applyCommand(s, r, cmd, now) {
       return OK;
     case 'skip': {
       if (!skipOk(s)) { p.skipVote = false; return ERR('notSafe'); }
+      if (p.dead || p.boarded) return ERR('notHere');
       p.skipVote = !p.skipVote;
-      if (p.skipVote && o.skipVote) fastForward(s, now);
+      if (p.skipVote && skipVoters(s).every((q) => s.players[q].skipVote)) fastForward(s, now);
       return OK;
     }
     case 'brace': {
@@ -3331,7 +3335,7 @@ export function viewFor(s, r, sinceLog = 0) {
     channel: chatChannel(s, r), radio: !!radioLink(s), msMin: msPerMin(s.t, s),
     closeAt: s.heard[r].closeAt || null, checkpointOpen: s.checkpointOpen, regOpen: s.regOpen,
     bcast: s.bcast && (p.zone === 'dorm' || !!hasKind(s, r, 'radio')), bcastAt: CFG.BCAST_EARLY,
-    skip: skipOk(s) ? { to: skipTarget(s), partnerVote: o.skipVote } : null,
+    skip: skipOk(s) && !p.dead && !p.boarded ? { to: skipTarget(s), partnerVote: o.skipVote, solo: !skipVoters(s).includes(o.role) } : null,
     log: s.logs[r].filter((e) => e.id > sinceLog),
     cfg: { night: CFG.NIGHT_END, lights: CFG.LIGHTS_OUT, start: CFG.START_HOUR, cap: CFG.CAP, routeDur: CFG.ROUTE_DUR, jugCap: CFG.JUG_CAP, heavy: CFG.HEAVY, days: CFG.DAYS, busDays: CFG.BUSES.map((b) => b.day) },
     day: dayOf(s.t), isDay: isDay(s.t), quiet: quietDay(s), mode: s.mode || 'story', drop: s.mode === 'survival' && s.drop && s.t - s.drop.t < 360 ? s.drop.zone : null, busHere: s.busHere, busAt: nextBusAt(s), busSeats: s.mode === 'survival' ? 0 : s.busHere ? s.busSeats : (s.t < tAt(CFG.BUSES[0].day, 5 + CFG.BUS_WAIT / 60) ? CFG.BUSES[0].seats : CFG.BUSES[CFG.BUSES.length - 1].seats), busLast: s.t >= tAt(CFG.BUSES[0].day, 5 + CFG.BUS_WAIT / 60),
