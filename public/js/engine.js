@@ -2813,8 +2813,16 @@ const SCENES = {
     },
   },
 };
+const SCENE_NARR = {
+  apron: ['open', 'a3', 'r3', 'f1', 'f2', 'tell1', 'tellTail', 'tie1', 'silent1', 'letTie1', 'quiet1', 'leave1', 'hand1'],
+  night2: ['open', 'yu2', 'cs1', 'tellTail'],
+  lastMeal: ['fedOpen', 'shortOpen', 's1', 'g3'],
+  pen: ['open', 'write2', 'keep1'],
+};
 function sceneLog(s, sc, key, data) {
   const who = sceneWho(s, sc, key, data);
+  // 렌 · 아케치의 대사는 자동으로 내보내지 않는다 — 말은 플레이어가 한다. 서술(지문 · 방송)만 남긴다
+  if (!(SCENE_NARR[sc] || []).includes(key)) return;
   for (const r of ROLES) if (!s.players[r].dead) log(s, r, who ? 'chat' : 'see', 'sc', { sc, b: key, who, holder: data.holder || null, other: data.other || null });
 }
 function sceneWho(s, sc, key, data) { return SCENE_SPEAKER[sc] && SCENE_SPEAKER[sc][key] ? resolveRole(SCENE_SPEAKER[sc][key], data) : null; }
