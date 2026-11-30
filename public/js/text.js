@@ -1036,7 +1036,7 @@ export const LOG = {
   'graze.near': '몸싸움하는 소리.',
   'graze.radio': '무전 너머로 거친 숨소리.',
   // ★ 물림
-  'bite.self': (a) => `${zlabel(a)}가 ${j(pt(a), '을')} 물었다! ${a.dmg}의 피해.${a.part && a.part !== 'torso' ? ' (20분 안이라면 잘라 낼 수 있다)' : ''}`,
+  'bite.self': (a) => `${zlabel(a)}가 ${j(pt(a), '을')} 물었다! ${a.dmg}의 피해.${a.part && a.part !== 'torso' ? ' (시간이 느려졌다 — 2분 안에 잘라 내면 번지지 않는다)' : ''}`,
   'bite.same': (a) => `${zlabel(a)}가 ${a.who}의 ${j(pt(a), '을')} 물었다! ${a.dmg}의 피해.`,
   'bite.glass': '창 너머의 {who:이} {part:을} 움켜쥔다.',
   'bite.door': '문 너머에서 몸싸움하는 소리와 짧은 신음.',

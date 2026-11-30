@@ -54,6 +54,7 @@ export const CFG = {
   PARTS: { larm: 0.28, rarm: 0.22, lleg: 0.15, rleg: 0.15, torso: 0.2 }, // 물린 자리(확률)
   GOLDEN: 20,              // 물린 뒤 이만큼(게임 분) 안에 잘라 내면 감염이 멈춘다
   AMP_DUR: 3,              // 절단에 걸리는 시간(게임 분)
+  BITE_MS_PER_MIN: 6000,   // 골든타임 · 절단 중엔 시간이 느려진다: 게임 1분 = 실제 6초(20분 ≈ 2분)
   AMP_SELF_OK: 0.6, AMP_HAND: 0.2, AMP_OTHER_OK: 0.92, // 직접 자르기 성공률 · 손 잡아 주면 + · 맡기면
   AMP_HP: 40, AMP_HP_HAND: 15, AMP_HP_OTHER: 10,       // 체력 손실 · 손 잡아 주면 덜 · 맡기면 덜
   AMP_SCREAM: 4, AMP_SCREAM_MUFFLED: 1,                // 비명 소음 · 입 막아 주면
@@ -185,7 +186,9 @@ export const isDay = (t) => { const h = clockOf(t) / 60; return h >= 6 && h < 18
 // 지금 게임 1분이 실제 몇 ms인가
 // 이송 차량 앞뒤는 시간이 느려진다: 04:30~05:00 게임 1분 = 실제 3초, 차가 서 있는 동안은 10초 — 고민할 틈
 const busSlow = (t) => { for (const b of CFG.BUSES) { const a = tAt(b.day, 4.5), h = tAt(b.day, 5), g = tAt(b.day, 5 + CFG.BUS_WAIT / 60); if (t >= h && t < g) return CFG.BUS_MS_PER_MIN; if (t >= a && t < h) return CFG.BUS_NEAR_MS_PER_MIN; } return 0; };
-export const msPerMin = (t, s) => (t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
+// 물린 직후 잘라 낼지 고르는 동안(골든타임) · 자르는 동안은 시간이 느리게 흐른다
+function biteSlow(s) { return !!(s && s.players && ROLES.some((r) => { const p = s.players[r]; return !p.dead && ((p.task && p.task.kind === 'amputate') || (p.bite && ampable(s, p))); })); }
+export const msPerMin = (t, s) => (s && t === s.t && biteSlow(s) ? CFG.BITE_MS_PER_MIN : t < CFG.OPENING_END ? CFG.OPENING_MS : (!s || s.mode !== 'survival') && busSlow(t) ? busSlow(t) : isDay(t) ? CFG.DAY_MS_PER_MIN : CFG.MS_PER_MIN);
 // 실제 ms를 지금 속도의 게임 분으로
 const rt = (s, ms) => (ms * (s.speed || 1)) / msPerMin(s.t, s);
 const SIZE = { jug: 2, note: 0, result: 0, pass: 0, key: 0, extinguisher: 2, ties: 0, choco: 0.5, hotpack: 0.5, scrap: 0.5 };
