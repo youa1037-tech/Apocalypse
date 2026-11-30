@@ -99,6 +99,8 @@ export const CFG = {
     residential: { loot: ['battery', 'blanket', 'hotpack', 'fuel', 'light', 'knife'] },
   },
   RAID_DUR: 4, RAID_N: 3, RAID_WAKE: 0.4,
+  // 아침마다 식량이 다시 찬다: 구역별 [새로 숨는 개수, 그 구역에 묻혀 있을 수 있는 최대]
+  FOOD_REGEN: { market: [2, 4], residential: [1, 3], school: [1, 3], pharmacy: [1, 2] },
   PEN_TURN_MS: 20000,              // 펜을 돌려 내민 뒤 상대가 고를 시간(실제 20초). 안 고르면 '마지막까지 안 잡았다'
   REN_QUIET: 0.8, REN_FAST: 1.15,   // 렌: 바깥 탐색 소음 -20%, 바깥 탐색·조제·문 덧대기 +15% 빠름
   AKECHI_FIRST: 0.1,                // 아케치: 아직 아무도 손대지 않은 좀비에게 맞설 때 승산 +10%
@@ -3110,7 +3112,20 @@ function resolveRation(s) {
   for (const q of ra.need) applyNeeds(s, q, mo.rep[q]);
   mo.ration = null;
 }
+// 식량 리젠: 밤사이 다른 생존자가 흘리고 간 것 · 무너진 선반 — 바깥에 먹을 게 조금 다시 생긴다
+function foodRegen(s) {
+  for (const [z, [n, cap]] of Object.entries(CFG.FOOD_REGEN)) {
+    const buried = Object.values(s.items).filter((i) => i.loc.zone === z && !i.found && ['food', 'can', 'choco'].includes(i.kind)).length;
+    for (let k = 0; k < Math.min(n, cap - buried); k++) {
+      const x = rng(s), kind = x < 0.6 ? 'food' : x < 0.85 ? 'can' : 'choco';
+      // 이미 많이 뒤진 곳이라도 한두 번 더 뒤져야 나온다
+      const h = (r) => (s.players[r].searches[z] || 0) + 1 + (rng(s) < 0.4 ? 1 : 0);
+      addItem(s, kind, { zone: z }, { hidden: { ren: h('ren'), akechi: h('akechi') } });
+    }
+  }
+}
 function morning(s) {
+  foodRegen(s);
   // 횃불은 하룻밤용: 아침이면 다 타 버린다
   for (const it of Object.values(s.items)) if (it.kind === 'torch') { if (it.loc.bag) log(s, it.loc.bag, 'self', 'torchOut.self', {}); delete s.items[it.id]; }
   const day = dayOf(s.t);
