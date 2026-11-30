@@ -111,6 +111,13 @@ export const ZONE_TEXT = {
   },
 };
 
+// 밤에만 열리는 곳
+export const NIGHT_SPOT_TEXT = {
+  pharmacy: { name: '약국 뒤 창고', desc: '셔터 틈으로 기어 들어간다 · 약 재료 · 억제제' },
+  worksite: { name: '공사장 컨테이너', desc: '자물쇠가 녹슬어 빠진다 · 땔감 · 고철 · 공구' },
+  school: { name: '급식실 냉동 창고', desc: '정전된 냉동고 · 통조림 · 물' },
+  residential: { name: '지하 주차장', desc: '버려진 차 안 · 배터리 · 담요 · 조명' },
+};
 export const ITEM_TEXT = {
   coffee: { name: '커피 가루', desc: '렌이 숙직실 전기포트로 두 잔을 내릴 수 있다. 물 한 몫이 든다.' },
   thermos: { name: '보온병', desc: '탁자의 커피를 옮겨 담으면 오래 따뜻하다. 건넬 수 있다.' },
@@ -137,6 +144,10 @@ export const ITEM_TEXT = {
   hotpack: { name: '핫팩', desc: '흔들어 품에 넣는다. 추위 -35. 가방 반 칸.' },
   choco: { name: '초콜릿', desc: '먹으면 기력 +12. 가방 반 칸. 아침 배급에는 못 쓴다.' },
   can: { name: '통조림', desc: '열면 식량 두 몫이 된다.' },
+  scrap: { name: '고철', desc: '빈 깡통 · 못 · 철사. 작업대 재료. 가방 반 칸.' },
+  fuel: { name: '땔감', desc: '폐목재와 고체 연료. 눈을 녹이거나 횃불을 만든다.' },
+  trap: { name: '소음 덫', desc: '깡통을 줄줄이 매단 것. 바깥에 놓으면 10분 뒤 울려, 이 자리와 옆 구역의 것을 끌어와 한동안 엉켜 있게 한다.' },
+  torch: { name: '횃불', desc: '휴대 조명 대신 쓴다. 밤 수색 · 밤길에 불빛이 된다. 아침이면 다 탄다.' },
   tool: { name: '공구 가방', desc: '들고 있으면 문 덧대기 · 설비 만들기가 빨라진다.' },
   painkiller: { name: '진통제', desc: '먹으면 기력 +30. 탈진에서 일어난다.' },
   saw: { name: '쇠톱', desc: '물린 팔이나 다리를 골든타임 안에 잘라 낼 때 쓴다. 지혈할 붕대나 천도 있어야 한다.' },
@@ -154,12 +165,12 @@ export const ITEM_TEXT = {
 export const RESULT_TEXT = { clear: '물림 흔적 없음', prog: '진행성', non: '비진행성' };
 
 export const TASK_TEXT = {
-  brace: '옥상 문 버티기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택', amputate: '절단', carve: '새기기',
+  brace: '옥상 문 버티기', raid: '밤 수색', setTrap: '덫 놓기', reinforce: '문 덧대기', brew: '조제', medicate: '진통제 먹기', lastChoice: '마지막 선택', amputate: '절단', carve: '새기기',
   move: '이동', retreat: '후퇴', search: '탐색', pick: '줍기', drop: '내려놓기', give: '건네기', sill: '창틀에 두기',
   stash: '구호함에 넣기', inspect: '검사 받기', sign: '명단에 서명', lock: '옥상 문 잠그기', unlock: '옥상 문 열기',
   diagnose: '진단 키트 사용', inject: '억제제 투여', bandage: '붕대 감기', eat: '먹기', drink: '마시기', fixRadio: '무전기 고치기',
   note: '쪽지 쓰기', fight: '맞서기', push: '밀어내기', sleeve: '소매 내리기', showWound: '상처 보여 주기',
-  coffee: '커피 내리기', sip: '보온병 마시기', scan: '주파수 돌리기', craft: '손질',   rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
+  coffee: '커피 내리기', sip: '보온병 마시기', scan: '주파수 돌리기', craft: '작업대',   rest: '쉬기', watch: '망보기', tug: '붙잡고 있음', listen: '방송 듣기', pipe: '배수관 확인', build: '설비 만들기', answerSos: '구조 요청 응답', scout: '길 살피기', board: '탑승', fill: '물 채우기', hide: '숨기기', shareMap: '지도 함께 펴기', help: '거들기'
 };
 
 // 둘이 해낸 일(생존일지·결산). a.who 등은 이미 이름으로 바뀌어 들어온다
@@ -804,8 +815,20 @@ export const LOG = {
   'scanRoute.self': (a) => `「…내일 아침 큰길은 ${a.main === 'crowd' ? '무리가 지난다' : '비교적 조용하다'}, 뒷골목은 ${a.alley === 'crowd' ? '막혔다' : '지날 만하다'}…」 순찰대 교신이다. 내일 길을 미리 알았다.`,
   'scanCache.self': (a) => `낯선 목소리가 끊겼다 이어진다. 「…${a.zone}에 두고 온 게 있어… 가져갈 사람 있으면…」 그쪽 어딘가에 물자가 남아 있다.`,
   'scanLore.self': (a) => ['잡음. 한참 돌려도 노래 한 소절뿐이다.', '「…여기는 세타가야 3구역. 아직 여섯 명.」 그리고 끊긴다.', '누군가 숫자만 반복해 읽는다. 뜻은 모르겠다.', '아이 목소리가 「엄마」를 부른다. 다이얼을 돌린다.', '「…검문소는 믿지 마. 재검사는…」 거기서 잡음.', '오래된 라디오 드라마가 흘러나온다. 이 와중에.'][a.n % 6],
-  'craftDone.self': (a) => (a.id === 'bandage' ? '천을 길게 찢어 접고 감는다. 붕대가 하나 생겼다.' : '날을 닦고 손잡이에 천을 감아 조인다. 다시 쓸 만하다.'),
-  'craftDone.same': (a) => `${j(a.who, '이')} ${a.id === 'bandage' ? '천을 찢어 붕대를 만든다' : '무기를 손질한다'}.`,
+  'craftDone.self': (a) => ({
+    bandage: '천을 길게 찢어 접고 감는다. 붕대가 하나 생겼다.',
+    mend: '날을 닦고 손잡이에 천을 감아 조인다. 다시 쓸 만하다.',
+    trap: '깡통에 구멍을 내 철사에 줄줄이 꿴다. 흔들면 요란하게 울린다. 소음 덫이 생겼다.',
+    spikes: '판자에 못을 거꾸로 박아 옥상 철문 안쪽에 덧댄다. 이제 긁어도 문이 덜 닳는다.',
+    meltwater: '보일러 옆에 양동이를 걸고 옥상 눈을 퍼 와 녹인다. 끓여 식힌 물 두 몫을 비축함에 넣었다.',
+    torch: '막대 끝에 천을 감고 연료를 먹인다. 불을 붙이면 하룻밤은 간다.',
+  }[a.id] || '손을 멈추고 결과물을 내려놓는다.'),
+  'craftDone.same': (a) => `${j(a.who, '이')} ${({ bandage: '천을 찢어 붕대를 만든다', mend: '무기를 손질한다', trap: '깡통을 철사에 꿴다', spikes: '옥상 문에 가시 판자를 덧댄다', meltwater: '눈을 녹여 물을 받는다', torch: '횃불을 만든다' })[a.id] || '뭔가를 만든다'}.`,
+  'trapSet.self': '소음 덫을 바닥에 깔고 줄을 당겨 둔다. 곧 울린다. 자리를 뜨자.',
+  trapRing: (a) => a.here ? `깡통이 요란하게 울린다!${a.caught ? ' 끌려온 것이 줄에 엉켜 허우적거린다.' : ''}` : `옆에서 깡통이 요란하게 울린다.${a.caught ? ' 뭔가 그쪽으로 끌려갔다.' : ''}`,
+  'raid.self': (a) => `${j(NIGHT_SPOT_TEXT[a.zone] ? NIGHT_SPOT_TEXT[a.zone].name : '안쪽', '을')} 불빛으로 훑는다. ${a.items.map((k) => (ITEM_TEXT[k] ? ITEM_TEXT[k].name : k)).join(' · ')}. 바닥에 꺼내 두었다.`,
+  'raidWake.self': '안쪽 어둠에서 뭔가 몸을 일으킨다. 불빛에 깼다.',
+  'torchOut.self': '날이 밝았다. 횃불은 밤새 타고 재만 남았다.',
   'talk.self': (a) => (a.topic === 'lean' ? '말없이 어깨를 기댄다.' : TALK_Q[a.topic] ? `${TALK_Q[a.topic].self} ${TALK_Q[a.topic].ask[a.byRole] || ''}` : ''),
   'talk.same': (a) => (a.topic === 'lean' ? `${j(a.who, '이')} 말없이 어깨를 기댄다.` : TALK_Q[a.topic] ? `${a.who}: ${TALK_Q[a.topic].ask[a.byRole] || TALK_Q[a.topic].ask.ren}` : ''),
   'crawl.self': '다리에 힘이 없다. 벽을 짚고, 거의 기다시피 나아간다.',
