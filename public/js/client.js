@@ -1247,8 +1247,10 @@ const ui = {
     const ctx = this.host.tutorial ? null : chipCtx(v, this);
     if (!ctx) { el.hidden = true; return; }
     const L = CHIPS[ctx][v.role];
-    const thought = L[0], lines = L.slice(1).filter((x) => !(this.chipSent || {})[x] || Date.now() - this.chipSent[x] > 120000);
-    const html = `${thought ? `<div class="thought">${esc(thought)}</div>` : ''}${lines.length ? `<div class="chiprow">${lines.map((t) => `<button type="button" class="chip" data-act="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip ed${this.chipEdit ? ' on' : ''}" data-act="chipEdit" title="고쳐 쓰기">✎</button></div>` : ''}`;
+    // 대사 추천은 없앴다 — 속마음 한 줄(나만 보인다)만 남긴다
+    const thought = L[0];
+    if (!thought) { el.hidden = true; return; }
+    const html = `<div class="thought">${esc(thought)}</div>`;
     el.hidden = false;
     if (el.innerHTML !== html) el.innerHTML = html;
   },
@@ -1845,12 +1847,6 @@ document.addEventListener('click', (e) => {
     document.body.classList.add('hs-seen');
   }
   if (d.act === 'actMore') { ui.actMore = !ui.actMore; return; }
-  if (d.act === 'chipEdit') { ui.chipEdit = !ui.chipEdit; ui.refresh(); return; }
-  if (d.act === 'chip') {
-    if (ui.chipEdit) { const i = $('#say'); i.value = d.t; i.focus(); ui.chipEdit = false; ui.refresh(); return; }
-    ui.chipSent = ui.chipSent || {}; ui.chipSent[d.t] = Date.now();
-    ui.send({ type: 'say', text: d.t, face: ui.face || null }); ui.refresh(); return;
-  }
   if (d.act === 'nbZone') { ui.nbZone = ui.nbZone === d.z ? null : d.z; ui.refresh(); return; }
   if (d.act === 'autoSearch') { ui.autoSearch = !ui.autoSearch; ui.refresh(); return; }
   if (d.act === 'dlgNext') { const st = ui.dq && ui.dq[ui.role]; if (st) { if (st.queue.length) st.skip = true; else st.at = Date.now() - 60000; } ui.prev.dlg = null; ui.refresh(); return; }
